@@ -1,0 +1,17 @@
+# Clinical spreadsheets and other local datasets
+*.xls
+*.xlsx
+
+# Local Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# macOS metadata
+.DS_Store

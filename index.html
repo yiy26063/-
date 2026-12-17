@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f3">
+  <title>月銷｜銷售數據儀表板</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "DM Sans", "Noto Sans TC", sans-serif;
+      background: #f6f7f3;
+      color: #202b25;
+      font-synthesis: none;
+    }
+
+    body { font-family: "DM Sans", "Noto Sans TC", sans-serif; }
+    .panel { border: 1px solid #e8ebe5; box-shadow: 0 8px 28px rgba(37, 54, 43, .035); }
+    .chart-wrap { position: relative; height: 290px; }
+    .chart-empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: #8a948d;
+      font-size: .875rem;
+      pointer-events: none;
+    }
+    input[type="date"], select { color: #34423a; }
+    input[type="date"]:disabled, select:disabled { opacity: .48; }
+    .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+    @media (max-width: 640px) { .chart-wrap { height: 250px; } }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="mx-auto max-w-[1440px] px-4 py-6 sm:px-7 sm:py-9 lg:px-10">
+    <header class="mb-8 flex flex-wrap items-center justify-between gap-5">
+      <a class="flex items-center gap-3 no-underline" href="#" aria-label="月銷首頁">
+        <span class="grid h-11 w-11 place-items-center rounded-2xl bg-[#1f765b] text-white shadow-sm">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 18.5V12m5 6.5V6m5 12.5V9.5m5 9V4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>
+          <span class="block text-lg font-bold tracking-tight text-[#23342b]">月銷 <span class="font-medium text-[#89948c]">/ SALES</span></span>
+          <span class="block text-xs text-[#8a948d]">每月銷售與產品分類統計</span>
+        </span>
+      </a>
+      <div class="flex flex-wrap items-center gap-3">
+        <span id="data-source" class="rounded-full border border-[#dfe8df] bg-white px-3 py-1.5 text-xs font-medium text-[#617267]">示範資料</span>
+        <a href="http://127.0.0.1:8501/" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-[#dce7df] bg-white px-4 py-2.5 text-sm font-semibold text-[#34765a] transition hover:bg-[#f4f8f4]">
+          統計分析工作台
+        </a>
+        <input id="file-input" class="file-input" type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <button id="upload-button" type="button" class="inline-flex items-center gap-2 rounded-xl bg-[#1f765b] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#195f49] focus:outline-none focus:ring-4 focus:ring-[#1f765b]/20">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          上傳 CSV 或 Excel
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="mb-7 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <p class="mb-2 text-xs font-bold uppercase tracking-[.18em] text-[#3d8b6b]">銷售概況 <span class="mx-1 text-[#bdc8be]">/</span> OVERVIEW</p>
+          <h1 class="text-2xl font-bold tracking-tight text-[#23342b] sm:text-3xl">掌握每一筆銷售動態</h1>
+          <p class="mt-2 text-sm text-[#7b877f]">即時檢視營收趨勢、產品表現與分類占比。</p>
+        </div>
+        <button id="reset-button" type="button" class="rounded-lg px-3 py-2 text-sm font-medium text-[#718078] transition hover:bg-white hover:text-[#1f765b]">重設篩選</button>
+      </section>
+
+      <section class="panel mb-5 rounded-2xl bg-white p-4 sm:p-5" aria-labelledby="filter-title">
+        <div class="mb-3 flex items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="text-[#4b8c6f]"><path d="M4 6h16M7 12h10m-7 6h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <h2 id="filter-title" class="text-sm font-semibold text-[#415047]">篩選資料</h2>
+        </div>
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="flex min-w-[155px] flex-col gap-1.5 text-xs font-medium text-[#859087]">
+            起始日期
+            <input id="date-from" type="date" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal outline-none transition focus:border-[#65a487] focus:ring-2 focus:ring-[#65a487]/15">
+          </label>
+          <label class="flex min-w-[155px] flex-col gap-1.5 text-xs font-medium text-[#859087]">
+            結束日期
+            <input id="date-to" type="date" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal outline-none transition focus:border-[#65a487] focus:ring-2 focus:ring-[#65a487]/15">
+          </label>
+          <label class="flex min-w-[170px] flex-col gap-1.5 text-xs font-medium text-[#859087]">
+            產品類別
+            <select id="category-filter" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal outline-none transition focus:border-[#65a487] focus:ring-2 focus:ring-[#65a487]/15">
+              <option value="">所有類別</option>
+            </select>
+          </label>
+          <p id="filter-summary" class="ml-auto pb-2 text-xs text-[#95a097]" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <details class="panel mb-5 rounded-2xl bg-white p-4 sm:p-5">
+        <summary class="cursor-pointer text-sm font-semibold text-[#415047]">圖表外觀與座標軸調整</summary>
+        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">圖表字型
+            <select id="chart-font-family" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+              <option value='"DM Sans", "Noto Sans TC", sans-serif'>Noto Sans TC</option>
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="serif">明體／Serif</option>
+              <option value="monospace">等寬字型</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">圖表字級 <span id="chart-font-size-label" class="font-normal text-[#53645a]">12 px</span>
+            <input id="chart-font-size" type="range" min="9" max="18" value="12" class="accent-[#1f765b]">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">圖表配色
+            <select id="chart-palette" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+              <option value="botanical">植栽綠</option>
+              <option value="ocean">海洋藍</option>
+              <option value="sunset">暖陽</option>
+              <option value="colorblind">色覺友善</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">趨勢圖標題
+            <input id="trend-title-input" type="text" value="銷售時間趨勢" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">趨勢圖 X 軸標籤
+            <input id="trend-x-label" type="text" value="月份" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">趨勢圖 Y 軸標籤
+            <input id="trend-y-label" type="text" value="銷售金額（NT$）" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">趨勢圖 Y 軸最小值（留白為自動）
+            <input id="trend-axis-min" type="number" step="any" placeholder="自動" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">趨勢圖 Y 軸最大值
+            <input id="trend-axis-max" type="number" step="any" placeholder="自動" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">趨勢圖 Y 軸主刻度間距（留白為自動）
+            <input id="trend-axis-step" type="number" min="0" step="any" placeholder="自動" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">類別圖標題
+            <input id="category-title-input" type="text" value="各類別銷售比較" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">類別圖 X 軸標籤
+            <input id="category-x-label" type="text" value="銷售金額（NT$）" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">類別圖 Y 軸標籤
+            <input id="category-y-label" type="text" value="產品類別" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">類別圖 X 軸最小值（留白為自動）
+            <input id="category-axis-min" type="number" step="any" placeholder="自動" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">類別圖 X 軸最大值
+            <input id="category-axis-max" type="number" step="any" placeholder="自動" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">類別圖 X 軸主刻度間距（留白為自動）
+            <input id="category-axis-step" type="number" min="0" step="any" placeholder="自動" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+          <label class="flex flex-col gap-1.5 text-xs font-medium text-[#859087]">占比圖標題
+            <input id="share-title-input" type="text" value="產品類別占比" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal">
+          </label>
+        </div>
+        <p id="chart-adjustment-error" class="mt-3 text-xs text-[#a2534c]" aria-live="polite"></p>
+        <p class="mt-2 text-xs text-[#97a098]">座標軸最小值需小於最大值；刻度間距須大於 0。圓餅圖沒有數值座標軸，可調整標題、字型、字級與配色。</p>
+      </details>
+
+      <div id="status-message" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+      <section id="mapping-panel" class="panel mb-5 hidden rounded-2xl bg-white p-5" aria-labelledby="mapping-title">
+        <div class="mb-4">
+          <h2 id="mapping-title" class="font-semibold text-[#34443a]">指定資料欄位</h2>
+          <p class="mt-1 text-sm text-[#89948c]">無法自動辨識銷售金額，請選擇要用來統計的欄位。檔案只會在此瀏覽器中處理。</p>
+        </div>
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="flex min-w-[190px] flex-col gap-1.5 text-xs font-medium text-[#859087]">金額欄位（必填）
+            <select id="map-amount" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal"></select>
+          </label>
+          <label class="flex min-w-[190px] flex-col gap-1.5 text-xs font-medium text-[#859087]">日期欄位（選填）
+            <select id="map-date" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal"></select>
+          </label>
+          <label class="flex min-w-[190px] flex-col gap-1.5 text-xs font-medium text-[#859087]">類別欄位（選填）
+            <select id="map-category" class="rounded-lg border border-[#e4e9e3] bg-[#fbfcfa] px-3 py-2 text-sm font-normal"></select>
+          </label>
+          <button id="apply-mapping" type="button" class="rounded-lg bg-[#1f765b] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#195f49]">套用欄位</button>
+        </div>
+      </section>
+
+      <section class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="關鍵數據">
+        <article class="panel rounded-2xl bg-white p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-[#758279]">總筆數</p>
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-[#edf6f0] text-[#398365]">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </span>
+          </div>
+          <p id="kpi-count" class="mt-4 text-3xl font-bold tracking-tight text-[#26382e]">—</p>
+          <p class="mt-1 text-xs text-[#9aa39c]">符合篩選條件的紀錄</p>
+        </article>
+        <article class="panel rounded-2xl bg-white p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-[#758279]">總金額</p>
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-[#eff3fa] text-[#627aa6]">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18m5-14.5c0-1.38-2.24-2.5-5-2.5s-5 1.12-5 2.5 2.24 2.5 5 2.5 5 1.12 5 2.5-2.24 2.5-5 2.5-5 1.12-5 2.5S9.24 20 12 20s5-1.12 5-2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </span>
+          </div>
+          <p id="kpi-total" class="mt-4 text-3xl font-bold tracking-tight text-[#26382e]">—</p>
+          <p class="mt-1 text-xs text-[#9aa39c]">篩選範圍內的銷售總額</p>
+        </article>
+        <article class="panel rounded-2xl bg-white p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-[#758279]">平均值</p>
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-[#fbf3e8] text-[#c18a41]">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19h16M6.5 15.5l4-4 3 2.5 5-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 7H19v3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </div>
+          <p id="kpi-average" class="mt-4 text-3xl font-bold tracking-tight text-[#26382e]">—</p>
+          <p class="mt-1 text-xs text-[#9aa39c]">每筆紀錄平均金額</p>
+        </article>
+        <article class="panel rounded-2xl bg-white p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-[#758279]">最高單筆紀錄</p>
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-[#f7eeee] text-[#b66d6e]">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20V4m0 0L6 10m6-6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </div>
+          <p id="kpi-highest" class="mt-4 text-3xl font-bold tracking-tight text-[#26382e]">—</p>
+          <p class="mt-1 text-xs text-[#9aa39c]">單筆最高銷售金額</p>
+        </article>
+      </section>
+
+      <section class="grid grid-cols-1 gap-5 xl:grid-cols-2" aria-label="銷售圖表">
+        <article class="panel rounded-2xl bg-white p-5 sm:p-6 xl:col-span-2">
+          <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="trend-heading" class="font-semibold text-[#34443a]">銷售時間趨勢</h2>
+              <p class="mt-1 text-xs text-[#97a098]">依月份彙總銷售金額</p>
+            </div>
+            <span class="rounded-full bg-[#edf6f0] px-2.5 py-1 text-xs font-medium text-[#438568]">月趨勢</span>
+          </div>
+          <div class="chart-wrap"><canvas id="trend-chart" aria-label="銷售時間趨勢折線圖"></canvas><div id="trend-empty" class="chart-empty hidden">目前沒有符合條件的資料</div></div>
+        </article>
+        <article class="panel rounded-2xl bg-white p-5 sm:p-6">
+          <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="category-heading" class="font-semibold text-[#34443a]">各類別銷售比較</h2>
+              <p class="mt-1 text-xs text-[#97a098]">依產品類別比較銷售金額</p>
+            </div>
+            <span class="rounded-full bg-[#eff3fa] px-2.5 py-1 text-xs font-medium text-[#687fa7]">類別排行</span>
+          </div>
+          <div class="chart-wrap"><canvas id="category-chart" aria-label="各類別銷售比較長條圖"></canvas><div id="category-empty" class="chart-empty hidden">目前沒有符合條件的資料</div></div>
+        </article>
+        <article class="panel rounded-2xl bg-white p-5 sm:p-6">
+          <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="share-heading" class="font-semibold text-[#34443a]">產品類別占比</h2>
+              <p class="mt-1 text-xs text-[#97a098]">各類別占總銷售金額比例</p>
+            </div>
+            <span class="rounded-full bg-[#fbf3e8] px-2.5 py-1 text-xs font-medium text-[#b38142]">營收占比</span>
+          </div>
+          <div class="chart-wrap"><canvas id="share-chart" aria-label="產品類別占比圓餅圖"></canvas><div id="share-empty" class="chart-empty hidden">目前沒有符合條件的資料</div></div>
+        </article>
+      </section>
+
+      <footer class="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-[#e7ebe4] pt-4 text-xs text-[#9aa39c]">
+        <span>資料僅於本機瀏覽器處理，不會上傳至伺服器。</span>
+        <span id="updated-at"></span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const DEMO_CSV = `日期,產品,類別,銷售數量,單價,銷售金額
+2025-01-08,經典保溫杯,生活用品,18,680,12240
+2025-01-15,晨光咖啡豆,食品飲品,24,420,10080
+2025-01-23,帆布托特包,配件,15,890,13350
+2025-02-05,經典保溫杯,生活用品,22,680,14960
+2025-02-14,晨光咖啡豆,食品飲品,31,420,13020
+2025-02-22,帆布托特包,配件,18,890,16020
+2025-03-07,經典保溫杯,生活用品,26,680,17680
+2025-03-13,晨光咖啡豆,食品飲品,29,420,12180
+2025-03-25,帆布托特包,配件,21,890,18690
+2025-04-04,經典保溫杯,生活用品,24,680,16320
+2025-04-16,晨光咖啡豆,食品飲品,35,420,14700
+2025-04-27,帆布托特包,配件,23,890,20470
+2025-05-06,經典保溫杯,生活用品,31,680,21080
+2025-05-18,晨光咖啡豆,食品飲品,38,420,15960
+2025-05-25,帆布托特包,配件,28,890,24920
+2025-06-03,經典保溫杯,生活用品,35,680,23800
+2025-06-14,晨光咖啡豆,食品飲品,42,420,17640
+2025-06-26,帆布托特包,配件,31,890,27590
+2025-07-08,經典保溫杯,生活用品,39,680,26520
+2025-07-17,晨光咖啡豆,食品飲品,47,420,19740
+2025-07-24,帆布托特包,配件,34,890,30260
+2025-08-05,經典保溫杯,生活用品,42,680,28560
+2025-08-15,晨光咖啡豆,食品飲品,45,420,18900
+2025-08-28,帆布托特包,配件,39,890,34710
+2025-09-09,經典保溫杯,生活用品,38,680,25840
+2025-09-18,晨光咖啡豆,食品飲品,41,420,17220
+2025-09-26,帆布托特包,配件,33,890,29370
+2025-10-07,經典保溫杯,生活用品,46,680,31280
+2025-10-16,晨光咖啡豆,食品飲品,52,420,21840
+2025-10-25,帆布托特包,配件,43,890,38270
+2025-11-06,經典保溫杯,生活用品,54,680,36720
+2025-11-15,晨光咖啡豆,食品飲品,63,420,26460
+2025-11-23,帆布托特包,配件,51,890,45390
+2025-12-05,經典保溫杯,生活用品,67,680,45560
+2025-12-14,晨光咖啡豆,食品飲品,78,420,32760
+2025-12-22,帆布托特包,配件,64,890,56960`;
+
+    const PALETTES = {
+      botanical: ["#4c9a76", "#7490bc", "#d4a65d", "#bf7977", "#8d7caf", "#61a6a6", "#a0a66a"],
+      ocean: ["#0077b6", "#00a6a6", "#48cae4", "#4361ee", "#4d908e", "#577590", "#90be6d"],
+      sunset: ["#e76f51", "#f4a261", "#e9c46a", "#9d4edd", "#d45087", "#a26769", "#6d597a"],
+      colorblind: ["#0072b2", "#e69f00", "#009e73", "#d55e00", "#cc79a7", "#56b4e9", "#f0e442"]
+    };
+    const numberFormat = new Intl.NumberFormat("zh-TW");
+    const currencyFormat = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
+    const dateFrom = document.getElementById("date-from");
+    const dateTo = document.getElementById("date-to");
+    const categoryFilter = document.getElementById("category-filter");
+    const statusMessage = document.getElementById("status-message");
+    const mappingPanel = document.getElementById("mapping-panel");
+    const chartAdjustmentError = document.getElementById("chart-adjustment-error");
+    let records = [];
+    let pendingRows = [];
+    let chartInstances = [];
+    let sourceName = "示範資料";
+
+    function showStatus(message, kind = "info") {
+      statusMessage.textContent = message;
+      statusMessage.className = "mb-5 rounded-xl border px-4 py-3 text-sm";
+      if (kind === "error") statusMessage.classList.add("border-[#f0d7d4]", "bg-[#fff8f7]", "text-[#a2534c]");
+      else if (kind === "success") statusMessage.classList.add("border-[#d9eadf]", "bg-[#f5fbf6]", "text-[#397553]");
+      else statusMessage.classList.add("border-[#e5e9e4]", "bg-white", "text-[#69766d]");
+    }
+
+    function clearStatus() {
+      statusMessage.textContent = "";
+      statusMessage.className = "mb-5 hidden rounded-xl border px-4 py-3 text-sm";
+    }
+
+    function parseDelimited(text, delimiter) {
+      const rows = [];
+      let row = [];
+      let value = "";
+      let quoted = false;
+      const input = text.replace(/^\uFEFF/, "");
+
+      for (let index = 0; index < input.length; index += 1) {
+        const char = input[index];
+        if (quoted) {
+          if (char === '"' && input[index + 1] === '"') {
+            value += '"';
+            index += 1;
+          } else if (char === '"') {
+            quoted = false;
+          } else {
+            value += char;
+          }
+        } else if (char === '"' && value.length === 0) {
+          quoted = true;
+        } else if (char === delimiter) {
+          row.push(value.trim());
+          value = "";
+        } else if (char === "\n" || char === "\r") {
+          if (char === "\r" && input[index + 1] === "\n") index += 1;
+          row.push(value.trim());
+          if (row.some((cell) => cell !== "")) rows.push(row);
+          row = [];
+          value = "";
+        } else {
+          value += char;
+        }
+      }
+      row.push(value.trim());
+      if (row.some((cell) => cell !== "")) rows.push(row);
+      if (rows.length < 2) throw new Error("檔案中找不到欄位標題或資料列。");
+
+      const headers = rows[0].map((header, index) => header || `欄位 ${index + 1}`);
+      return rows.slice(1).map((cells) => Object.fromEntries(headers.map((header, index) => [header, cells[index] ?? ""])));
+    }
+
+    function guessDelimiter(text) {
+      const firstLine = text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0];
+      return [",", "\t", ";"].sort((left, right) => firstLine.split(right).length - firstLine.split(left).length)[0];
+    }
+
+    function normalizedHeader(header) {
+      return String(header).toLowerCase().replace(/[\s_\-()（）[\]【】]/g, "");
+    }
+
+    function findHeader(headers, patterns, exact = []) {
+      const exactMatch = headers.find((header) => exact.includes(normalizedHeader(header)));
+      return exactMatch || headers.find((header) => patterns.some((pattern) => normalizedHeader(header).includes(pattern)));
+    }
+
+    function guessMappings(headers) {
+      const dateHeader = findHeader(
+        headers,
+        ["transactiondate", "orderdate", "salesdate", "formcompletiondate", "日期", "交易日", "訂單日", "銷售日"],
+        ["date", "日期", "交易日期", "訂單日期", "銷售日期"]
+      );
+      const categoryHeader = findHeader(
+        headers,
+        ["productcategory", "產品類別", "商品類別", "產品分類", "商品分類", "產品類型"],
+        ["category", "類別", "分類", "產品類別", "商品類別", "類型"]
+      );
+      return {
+        date: dateHeader,
+        category: categoryHeader,
+        amount: findHeader(headers, ["salesamount", "銷售金額", "營業額", "營收", "revenue", "amount", "金額", "sales"])
+      };
+    }
+
+    function parseAmount(value) {
+      if (typeof value === "number") return Number.isFinite(value) ? value : null;
+      const cleaned = String(value ?? "").trim().replace(/[,$￥€£NT元\s]/gi, "");
+      if (!cleaned) return null;
+      const negative = /^\(.*\)$/.test(cleaned);
+      const parsed = Number(cleaned.replace(/[()]/g, ""));
+      return Number.isFinite(parsed) ? (negative ? -parsed : parsed) : null;
+    }
+
+    function normalizeDate(value) {
+      if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+      }
+      if (typeof value === "number" && window.XLSX?.SSF) {
+        const parts = window.XLSX.SSF.parse_date_code(value);
+        if (parts) return `${parts.y}-${String(parts.m).padStart(2, "0")}-${String(parts.d).padStart(2, "0")}`;
+      }
+      const text = String(value ?? "").trim();
+      const match = text.match(/^(\d{4})[./年-](\d{1,2})(?:[./月-](\d{1,2}))?/);
+      if (match) return `${match[1]}-${String(Number(match[2])).padStart(2, "0")}-${String(Number(match[3] || 1)).padStart(2, "0")}`;
+      const parsed = new Date(text);
+      if (!text || Number.isNaN(parsed.getTime())) return "";
+      return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+    }
+
+    function selectOptions(select, headers, includeBlank = false, blankLabel = "不使用") {
+      select.replaceChildren();
+      if (includeBlank) select.add(new Option(blankLabel, ""));
+      headers.forEach((header) => select.add(new Option(header, header)));
+    }
+
+    function prepareImport(rows, name) {
+      if (!rows.length) throw new Error("檔案沒有可匯入的資料列。");
+      const headers = Object.keys(rows[0] || {});
+      if (!headers.length) throw new Error("檔案中找不到欄位標題。");
+      pendingRows = rows;
+      sourceName = name;
+      const mappings = guessMappings(headers);
+      selectOptions(document.getElementById("map-amount"), headers, true, "請選擇金額欄位");
+      selectOptions(document.getElementById("map-date"), headers, true, "不使用日期");
+      selectOptions(document.getElementById("map-category"), headers, true, "不使用類別");
+      document.getElementById("map-amount").value = mappings.amount || "";
+      document.getElementById("map-date").value = mappings.date || "";
+      document.getElementById("map-category").value = mappings.category || "";
+      mappingPanel.classList.remove("hidden");
+
+      if (mappings.amount) {
+        applyImport(mappings.amount, mappings.date, mappings.category);
+      } else {
+        showStatus(`已讀取「${name}」的 ${rows.length.toLocaleString("zh-TW")} 筆資料，但找不到明確的金額欄位。請在下方指定欄位後套用。`);
+      }
+    }
+
+    function applyImport(amountHeader, dateHeader, categoryHeader) {
+      if (!amountHeader) {
+        showStatus("請先選擇金額欄位。", "error");
+        return;
+      }
+      const mapped = pendingRows.map((row) => {
+        const amount = parseAmount(row[amountHeader]);
+        if (amount === null) return null;
+        return {
+          date: dateHeader ? normalizeDate(row[dateHeader]) : "",
+          category: categoryHeader ? String(row[categoryHeader] ?? "").trim() || "未分類" : "未分類",
+          amount
+        };
+      }).filter(Boolean);
+
+      if (!mapped.length) {
+        showStatus(`「${amountHeader}」欄位中沒有可辨識的數值，請重新選擇金額欄位。`, "error");
+        return;
+      }
+      records = mapped;
+      document.getElementById("data-source").textContent = sourceName;
+      mappingPanel.classList.add("hidden");
+      clearStatus();
+      updateDateControls();
+      updateCategoryOptions();
+      renderDashboard();
+      showStatus(`已從「${sourceName}」匯入 ${mapped.length.toLocaleString("zh-TW")} 筆有效紀錄。`, "success");
+    }
+
+    function updateDateControls() {
+      const dates = records.map((record) => record.date).filter(Boolean).sort();
+      const hasDates = dates.length > 0;
+      dateFrom.disabled = !hasDates;
+      dateTo.disabled = !hasDates;
+      dateFrom.min = hasDates ? dates[0] : "";
+      dateFrom.max = hasDates ? dates[dates.length - 1] : "";
+      dateTo.min = hasDates ? dates[0] : "";
+      dateTo.max = hasDates ? dates[dates.length - 1] : "";
+      dateFrom.value = hasDates ? dates[0] : "";
+      dateTo.value = hasDates ? dates[dates.length - 1] : "";
+    }
+
+    function updateCategoryOptions() {
+      const previous = categoryFilter.value;
+      const categories = [...new Set(records.map((record) => record.category))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+      categoryFilter.replaceChildren(new Option("所有類別", ""));
+      categories.forEach((category) => categoryFilter.add(new Option(category, category)));
+      categoryFilter.value = categories.includes(previous) ? previous : "";
+    }
+
+    function filteredRecords() {
+      return records.filter((record) => {
+        if (record.date && dateFrom.value && record.date < dateFrom.value) return false;
+        if (record.date && dateTo.value && record.date > dateTo.value) return false;
+        if (categoryFilter.value && record.category !== categoryFilter.value) return false;
+        return true;
+      });
+    }
+
+    function formatCurrency(value) {
+      return `NT$ ${currencyFormat.format(value)}`;
+    }
+
+    function destroyCharts() {
+      chartInstances.forEach((chart) => chart.destroy());
+      chartInstances = [];
+    }
+
+    function optionalNumber(id) {
+      const value = document.getElementById(id).value.trim();
+      if (!value) return undefined;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : undefined;
+    }
+
+    function getAxisOptions(prefix) {
+      const min = optionalNumber(`${prefix}-axis-min`);
+      const max = optionalNumber(`${prefix}-axis-max`);
+      const step = optionalNumber(`${prefix}-axis-step`);
+      if ((min !== undefined && max !== undefined && min >= max) || (step !== undefined && step <= 0)) {
+        return { valid: false, options: {} };
+      }
+      return {
+        valid: true,
+        options: {
+          ...(min !== undefined ? { min } : {}),
+          ...(max !== undefined ? { max } : {}),
+          ...(step !== undefined ? { ticks: { stepSize: step } } : {})
+        }
+      };
+    }
+
+    function chartSettings() {
+      const trendAxis = getAxisOptions("trend");
+      const categoryAxis = getAxisOptions("category");
+      chartAdjustmentError.textContent = trendAxis.valid && categoryAxis.valid
+        ? ""
+        : "座標軸設定無效：請確認最小值小於最大值，且主刻度間距大於 0。";
+      return {
+        fontFamily: document.getElementById("chart-font-family").value,
+        fontSize: Number(document.getElementById("chart-font-size").value),
+        colors: PALETTES[document.getElementById("chart-palette").value] || PALETTES.botanical,
+        trendAxis: trendAxis.valid ? trendAxis.options : {},
+        categoryAxis: categoryAxis.valid ? categoryAxis.options : {},
+        trendTitle: document.getElementById("trend-title-input").value.trim() || "銷售時間趨勢",
+        trendXLabel: document.getElementById("trend-x-label").value.trim(),
+        trendYLabel: document.getElementById("trend-y-label").value.trim(),
+        categoryTitle: document.getElementById("category-title-input").value.trim() || "各類別銷售比較",
+        categoryXLabel: document.getElementById("category-x-label").value.trim(),
+        categoryYLabel: document.getElementById("category-y-label").value.trim(),
+        shareTitle: document.getElementById("share-title-input").value.trim() || "產品類別占比"
+      };
+    }
+
+    function renderDashboard() {
+      const visible = filteredRecords();
+      const total = visible.reduce((sum, record) => sum + record.amount, 0);
+      const highest = visible.length ? Math.max(...visible.map((record) => record.amount)) : 0;
+      document.getElementById("kpi-count").textContent = numberFormat.format(visible.length);
+      document.getElementById("kpi-total").textContent = formatCurrency(total);
+      document.getElementById("kpi-average").textContent = formatCurrency(visible.length ? total / visible.length : 0);
+      document.getElementById("kpi-highest").textContent = formatCurrency(highest);
+      document.getElementById("filter-summary").textContent = `顯示 ${visible.length.toLocaleString("zh-TW")} / ${records.length.toLocaleString("zh-TW")} 筆`;
+      document.getElementById("updated-at").textContent = `更新時間 ${new Intl.DateTimeFormat("zh-TW", { hour: "2-digit", minute: "2-digit" }).format(new Date())}`;
+      document.getElementById("chart-font-size-label").textContent = `${document.getElementById("chart-font-size").value} px`;
+      drawCharts(visible);
+    }
+
+    function drawCharts(visible) {
+      destroyCharts();
+      const settings = chartSettings();
+      document.getElementById("trend-heading").textContent = settings.trendTitle;
+      document.getElementById("category-heading").textContent = settings.categoryTitle;
+      document.getElementById("share-heading").textContent = settings.shareTitle;
+      const hasRows = visible.length > 0;
+      ["trend", "category", "share"].forEach((name) => {
+        document.getElementById(`${name}-empty`).classList.toggle("hidden", hasRows);
+      });
+
+      const monthly = new Map();
+      const categoryTotals = new Map();
+      visible.forEach((record) => {
+        const month = record.date ? record.date.slice(0, 7) : "未提供日期";
+        monthly.set(month, (monthly.get(month) || 0) + record.amount);
+        categoryTotals.set(record.category, (categoryTotals.get(record.category) || 0) + record.amount);
+      });
+      const monthLabels = [...monthly.keys()].sort((a, b) => a.localeCompare(b));
+      const categoryEntries = [...categoryTotals.entries()].sort((a, b) => b[1] - a[1]);
+      const chartFont = { family: settings.fontFamily, size: settings.fontSize };
+      const palette = settings.colors;
+      const trendAxisTitle = {
+        color: "#69766d",
+        font: chartFont
+      };
+
+      chartInstances.push(new Chart(document.getElementById("trend-chart"), {
+        type: "line",
+        data: {
+          labels: monthLabels,
+          datasets: [{
+            label: "銷售金額",
+            data: monthLabels.map((month) => monthly.get(month)),
+            borderColor: palette[0],
+            backgroundColor: `${palette[0]}20`,
+            borderWidth: 2.5,
+            fill: true,
+            tension: .35,
+            pointRadius: 3,
+            pointHoverRadius: 5,
+            pointBackgroundColor: "#fff",
+            pointBorderColor: palette[0],
+            pointBorderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { intersect: false, mode: "index" },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (context) => ` ${formatCurrency(context.parsed.y)}` }, titleFont: chartFont, bodyFont: chartFont }
+          },
+          scales: {
+            x: { title: { ...trendAxisTitle, display: Boolean(settings.trendXLabel), text: settings.trendXLabel }, grid: { display: false }, border: { display: false }, ticks: { color: "#929c94", font: chartFont, maxRotation: 0, autoSkip: true } },
+            y: { ...settings.trendAxis, beginAtZero: settings.trendAxis.min === undefined && settings.trendAxis.max === undefined, title: { ...trendAxisTitle, display: Boolean(settings.trendYLabel), text: settings.trendYLabel }, border: { display: false, dash: [3, 4] }, grid: { color: "#edf0eb" }, ticks: { ...settings.trendAxis.ticks, color: "#929c94", font: chartFont, callback: (value) => numberFormat.format(value) } }
+          }
+        }
+      }));
+
+      chartInstances.push(new Chart(document.getElementById("category-chart"), {
+        type: "bar",
+        data: {
+          labels: categoryEntries.map(([category]) => category),
+          datasets: [{
+            label: "銷售金額",
+            data: categoryEntries.map(([, amount]) => amount),
+            backgroundColor: categoryEntries.map((_, index) => palette[index % palette.length]),
+            borderRadius: 7,
+            maxBarThickness: 38
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (context) => ` ${formatCurrency(context.parsed.x)}` }, titleFont: chartFont, bodyFont: chartFont }
+          },
+          scales: {
+            x: { ...settings.categoryAxis, beginAtZero: settings.categoryAxis.min === undefined && settings.categoryAxis.max === undefined, title: { ...trendAxisTitle, display: Boolean(settings.categoryXLabel), text: settings.categoryXLabel }, border: { display: false, dash: [3, 4] }, grid: { color: "#edf0eb" }, ticks: { ...settings.categoryAxis.ticks, color: "#929c94", font: chartFont, callback: (value) => numberFormat.format(value) } },
+            y: { title: { ...trendAxisTitle, display: Boolean(settings.categoryYLabel), text: settings.categoryYLabel }, border: { display: false }, grid: { display: false }, ticks: { color: "#69766d", font: chartFont } }
+          }
+        }
+      }));
+
+      chartInstances.push(new Chart(document.getElementById("share-chart"), {
+        type: "doughnut",
+        data: {
+          labels: categoryEntries.map(([category]) => category),
+          datasets: [{
+            data: categoryEntries.map(([, amount]) => amount),
+            backgroundColor: categoryEntries.map((_, index) => palette[index % palette.length]),
+            borderColor: "#fff",
+            borderWidth: 3,
+            hoverOffset: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "62%",
+          plugins: {
+            legend: { position: "bottom", labels: { usePointStyle: true, pointStyle: "circle", padding: 18, color: "#69766d", font: chartFont } },
+            tooltip: {
+              callbacks: {
+                label: (context) => {
+                  const amount = context.parsed;
+                  const percentage = totalForChart(categoryEntries) ? amount / totalForChart(categoryEntries) * 100 : 0;
+                  return ` ${context.label}：${formatCurrency(amount)}（${percentage.toFixed(1)}%）`;
+                }
+              },
+              titleFont: chartFont,
+              bodyFont: chartFont
+            }
+          }
+        }
+      }));
+    }
+
+    function totalForChart(entries) {
+      return entries.reduce((sum, [, amount]) => sum + amount, 0);
+    }
+
+    async function readUpload(file) {
+      const extension = file.name.split(".").pop().toLowerCase();
+      if (extension === "csv") {
+        const text = await file.text();
+        prepareImport(parseDelimited(text, guessDelimiter(text)), file.name);
+        return;
+      }
+      if (extension !== "xls" && extension !== "xlsx") throw new Error("請選擇 CSV、XLS 或 XLSX 格式的檔案。");
+      if (!window.XLSX) throw new Error("Excel 讀取元件載入失敗，請確認網路連線後重新整理頁面。");
+      const workbook = window.XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!firstSheet) throw new Error("Excel 檔案中沒有可讀取的工作表。");
+      const rows = window.XLSX.utils.sheet_to_json(firstSheet, { defval: "", raw: true });
+      prepareImport(rows, file.name);
+    }
+
+    document.getElementById("upload-button").addEventListener("click", () => document.getElementById("file-input").click());
+    document.getElementById("file-input").addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      clearStatus();
+      try {
+        await readUpload(file);
+      } catch (error) {
+        showStatus(error instanceof Error ? error.message : "讀取檔案時發生錯誤。", "error");
+      } finally {
+        event.target.value = "";
+      }
+    });
+    document.getElementById("apply-mapping").addEventListener("click", () => {
+      applyImport(
+        document.getElementById("map-amount").value,
+        document.getElementById("map-date").value,
+        document.getElementById("map-category").value
+      );
+    });
+    [dateFrom, dateTo, categoryFilter].forEach((control) => control.addEventListener("change", renderDashboard));
+    [
+      "chart-font-family", "chart-font-size", "chart-palette",
+      "trend-title-input", "trend-x-label", "trend-y-label",
+      "trend-axis-min", "trend-axis-max", "trend-axis-step",
+      "category-title-input", "category-x-label", "category-y-label",
+      "category-axis-min", "category-axis-max", "category-axis-step",
+      "share-title-input"
+    ].forEach((id) => {
+      const control = document.getElementById(id);
+      control.addEventListener("input", renderDashboard);
+      control.addEventListener("change", renderDashboard);
+    });
+    document.getElementById("reset-button").addEventListener("click", () => {
+      updateDateControls();
+      categoryFilter.value = "";
+      renderDashboard();
+    });
+
+    prepareImport(parseDelimited(DEMO_CSV, ","), "示範資料");
+  </script>
+</body>
+</html>
