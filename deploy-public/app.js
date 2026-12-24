@@ -28,6 +28,9 @@ S023,50,Control,4.7,6,Event
 S024,68,Intervention,5.4,23,Censored`;
 
   const state = { headers: [], rows: [], originalRows: [], filename: "合成生物統計示範資料" };
+  const rowsPerPage = 10;
+  let dataPage = 1;
+  let missingPage = 1;
   const renderedCharts = new Set();
   const renderedAnalyses = new Set();
   const plotTargets = ["research", "survival", "cox", "roc"];
@@ -137,6 +140,16 @@ S024,68,Intervention,5.4,23,Censored`;
   }
   function chosenMultiple(id) { return [...$(id).selectedOptions].map((option) => option.value); }
   function chosenValues(id) { return [...$(id).selectedOptions].map((option) => option.value); }
+  function renderPagination(prefix, total, currentPage) {
+    const pageCount = Math.max(1, Math.ceil(total / rowsPerPage));
+    const page = Math.min(currentPage, pageCount);
+    const first = total ? (page - 1) * rowsPerPage + 1 : 0;
+    const last = Math.min(page * rowsPerPage, total);
+    $(`${prefix}-page-info`).textContent = `第 ${page} / ${pageCount} 頁（${first}–${last}，共 ${total} 列）`;
+    $(`${prefix}-prev-page`).disabled = page <= 1;
+    $(`${prefix}-next-page`).disabled = page >= pageCount;
+    return page;
+  }
   function renderData() {
     $("data-metrics").innerHTML = metricCards([
       ["資料列", state.rows.length],
@@ -152,12 +165,33 @@ S024,68,Intervention,5.4,23,Censored`;
       ? `依目前選取的 ${selected.length} 個欄位，將刪除 ${nMissing} 筆資料列。`
       : "請至少選擇一個欄位。";
     $("drop-missing").disabled = !selected.length || !nMissing;
-    const shown = state.rows.slice(0, 500);
-    $("data-table").innerHTML = tableHtml(state.headers, shown.map((row) => state.headers.map((header) => isMissing(row[header]) ? "NA" : row[header])));
-    $("data-limit-note").hidden = state.rows.length <= shown.length;
-    $("data-limit-note").textContent = state.rows.length > shown.length
-      ? `為保持瀏覽器流暢，明細表先顯示前 ${shown.length} 筆；統計分析仍使用全部 ${state.rows.length} 筆。`
-      : "";
+    const missingRows = state.rows.map((row, index) => ({
+      row,
+      index,
+      missingColumns: state.headers.filter((header) => isMissing(row[header]))
+    })).filter((item) => item.missingColumns.length);
+    $("missing-rows-count").textContent = missingRows.length.toLocaleString("zh-TW");
+    missingPage = renderPagination("missing", missingRows.length, missingPage);
+    const missingStart = (missingPage - 1) * rowsPerPage;
+    const missingShown = missingRows.slice(missingStart, missingStart + rowsPerPage);
+    $("missing-rows-table").innerHTML = tableHtml(
+      ["資料列", "缺失欄位", ...state.headers],
+      missingShown.map(({ row, index, missingColumns }) => [
+        index + 1,
+        missingColumns.join("、"),
+        ...state.headers.map((header) => isMissing(row[header]) ? "NA" : row[header])
+      ])
+    );
+    dataPage = renderPagination("data", state.rows.length, dataPage);
+    const dataStart = (dataPage - 1) * rowsPerPage;
+    const dataShown = state.rows.slice(dataStart, dataStart + rowsPerPage);
+    $("data-table").innerHTML = tableHtml(
+      ["資料列", ...state.headers],
+      dataShown.map((row, index) => [
+        dataStart + index + 1,
+        ...state.headers.map((header) => isMissing(row[header]) ? "NA" : row[header])
+      ])
+    );
   }
   function groupRows(column) {
     const grouped = new Map();
@@ -237,6 +271,8 @@ S024,68,Intervention,5.4,23,Censored`;
     state.rows = dataset.rows;
     state.originalRows = dataset.rows.map((row) => ({ ...row }));
     state.filename = filename;
+    dataPage = 1;
+    missingPage = 1;
     populateSelect("missing-columns", state.headers, { multiple: true });
     refreshAllControls();
     renderData();
@@ -939,16 +975,24 @@ S024,68,Intervention,5.4,23,Censored`;
       finally { event.target.value = ""; }
     });
     $("missing-columns").addEventListener("change", renderData);
+    $("data-prev-page").addEventListener("click", () => { dataPage--; renderData(); });
+    $("data-next-page").addEventListener("click", () => { dataPage++; renderData(); });
+    $("missing-prev-page").addEventListener("click", () => { missingPage--; renderData(); });
+    $("missing-next-page").addEventListener("click", () => { missingPage++; renderData(); });
     $("drop-missing").addEventListener("click", () => {
       const selected = chosenMultiple("missing-columns");
       if (!selected.length) return;
       const before = state.rows.length;
       state.rows = state.rows.filter((row) => !selected.some((column) => isMissing(row[column])));
+      dataPage = 1;
+      missingPage = 1;
       setStatus(`依選取欄位刪除 ${before - state.rows.length} 筆缺失資料列；分析將使用更新後資料。`);
       refreshAllControls(); renderData(); refreshRenderedAnalyses();
     });
     $("restore-data").addEventListener("click", () => {
       state.rows = state.originalRows.map((row) => ({ ...row }));
+      dataPage = 1;
+      missingPage = 1;
       setStatus(`已還原「${state.filename}」原始資料，共 ${state.rows.length} 筆。`);
       refreshAllControls(); renderData(); refreshRenderedAnalyses();
     });

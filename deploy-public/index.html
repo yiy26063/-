@@ -56,6 +56,8 @@
     th,td { padding:8px 10px;border-bottom:1px solid #edf1ee;text-align:left; }
     th { position:sticky;top:0;background:#f4f8f5;color:#516258;font-weight:700; }
     tr:last-child td { border-bottom:0; }
+    .pagination { display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:10px 0; }
+    .pagination span { color:#78877e;font-size:12px; }
     .output { margin-top:14px; }
     .plot { min-height:360px;width:100%; }
     details { margin:14px 0;border:1px solid #e7ece8;border-radius:10px;padding:11px 13px; }
@@ -105,9 +107,23 @@
         </div>
       </div>
       <p id="missing-summary" class="muted"></p>
+      <details>
+        <summary>查看含缺失值資料列（<span id="missing-rows-count">0</span> 列）</summary>
+        <p class="muted">列出目前資料中任何欄位含缺失值的資料列；「資料列」編號不含標題列。</p>
+        <div id="missing-rows-table" class="table-wrap"></div>
+        <nav class="pagination" aria-label="缺失值資料列分頁">
+          <button id="missing-prev-page" class="action secondary" type="button">上一頁</button>
+          <span id="missing-page-info" aria-live="polite"></span>
+          <button id="missing-next-page" class="action secondary" type="button">下一頁</button>
+        </nav>
+      </details>
       <h3>資料明細</h3>
+      <nav class="pagination" aria-label="資料明細分頁">
+        <button id="data-prev-page" class="action secondary" type="button">上一頁</button>
+        <span id="data-page-info" aria-live="polite"></span>
+        <button id="data-next-page" class="action secondary" type="button">下一頁</button>
+      </nav>
       <div id="data-table" class="table-wrap"></div>
-      <p id="data-limit-note" class="muted" hidden></p>
     </section>
 
     <section class="panel" id="panel-descriptive" role="tabpanel">
