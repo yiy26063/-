@@ -82,6 +82,7 @@
     <nav class="tabs" role="tablist" aria-label="分析功能">
       <button class="tab" role="tab" aria-selected="true" data-tab="data">匯入資料與明細</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="descriptive">描述統計</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="tests">參數／無母數檢定與相關分析</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="categorical">卡方檢定</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="survival">存活率分析</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="plots">投稿級繪圖</button>
@@ -110,29 +111,30 @@
     </section>
 
     <section class="panel" id="panel-descriptive" role="tabpanel">
-      <h2>描述統計與其他檢定</h2>
+      <h2>描述統計</h2>
       <div class="grid">
         <label>數值欄位（可複選）<select id="desc-numeric" multiple></select></label>
         <label>分組欄位（選填）<select id="desc-group"></select></label>
       </div>
       <div id="desc-output" class="output"></div>
-      <details>
-        <summary>參數／無母數檢定與相關分析</summary>
-        <div class="grid" style="margin-top:12px">
-          <label>檢定方法
-            <select id="test-method">
-              <option>Welch t-test</option><option>Mann–Whitney U</option>
-              <option>One-way ANOVA</option><option>Kruskal–Wallis</option>
-              <option>Pearson 相關</option><option>Spearman 等級相關</option>
-            </select>
-          </label>
-          <label>數值欄位 X<select id="test-x"></select></label>
-          <label>數值欄位 Y<select id="test-y"></select></label>
-          <label>分組欄位<select id="test-group"></select></label>
-        </div>
-        <button id="run-test" class="action" style="margin-top:10px">執行檢定</button>
-        <div id="test-output" class="output"></div>
-      </details>
+    </section>
+
+    <section class="panel" id="panel-tests" role="tabpanel">
+      <h2>參數／無母數檢定與相關分析</h2>
+      <div class="grid">
+        <label>檢定方法
+          <select id="test-method">
+            <option>Welch t-test</option><option>Mann–Whitney U</option>
+            <option>One-way ANOVA</option><option>Kruskal–Wallis</option>
+            <option>Pearson 相關</option><option>Spearman 等級相關</option>
+          </select>
+        </label>
+        <label>數值欄位 X<select id="test-x"></select></label>
+        <label>數值欄位 Y<select id="test-y"></select></label>
+        <label>分組欄位<select id="test-group"></select></label>
+      </div>
+      <button id="run-test" class="action" style="margin-top:10px">執行檢定</button>
+      <div id="test-output" class="output"></div>
     </section>
 
     <section class="panel" id="panel-categorical" role="tabpanel">
