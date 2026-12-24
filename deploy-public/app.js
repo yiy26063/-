@@ -332,11 +332,19 @@
     refreshEventValues("surv-event", "surv-event-value");
     refreshEventValues("cox-event", "cox-event-value");
     refreshEventValues("roc-target", "roc-positive");
+    updateAutomaticScaleCutpoint();
   }
   function updateScaleGroupMethod() {
     const custom = $("scale-group-method").value === "custom";
     $("scale-cutpoints-control").hidden = !custom;
     $("scale-bin-count-control").hidden = custom;
+  }
+  function updateAutomaticScaleCutpoint() {
+    if ($("scale-group-method").value !== "custom") return;
+    const source = $("scale-source").value;
+    if (!source) return;
+    const values = numbers(source);
+    if (values.length) $("scale-cutpoints").value = String(quantile(values, 0.5));
   }
   function setScaleGroupStatus(message, error = false) {
     $("scale-group-status").textContent = message;
@@ -352,6 +360,12 @@
       let cuts;
       let requestedBins = null;
       if (method === "custom") {
+        const rawCutpoints = $("scale-cutpoints").value.trim();
+        if (!rawCutpoints) {
+          const median = quantile(values, 0.5);
+          if (!Number.isFinite(median)) throw new Error("無法計算尺度變數的中位數切點。");
+          $("scale-cutpoints").value = String(median);
+        }
         const parts = $("scale-cutpoints").value.split(",").map((part) => part.trim());
         if (!parts.length || parts.some((part) => !part)) throw new Error("請以逗號輸入一個以上的數值切點。");
         cuts = parts.map(Number);
@@ -400,6 +414,10 @@
       state.generatedScaleGroups.add(groupName);
 
       refreshAllControls();
+      const coxOptions = [...$("cox-covariates").options];
+      coxOptions.forEach((option) => {
+        option.selected = option.value === groupName || (option.value !== source && option.selected);
+      });
       renderData();
       refreshRenderedAnalyses();
       const counts = labels.map((label) => [label, state.rows.filter((row) => row[groupName] === label).length]);
@@ -853,7 +871,15 @@
           complete.forEach((item, i) => { if (!matrix[i]) matrix[i] = []; matrix[i].push((numeric[i] - avg) / sd); });
         }
       } else {
-        const vals = levels(column, complete.map((item) => item.row));
+        let vals = levels(column, complete.map((item) => item.row));
+        if (state.generatedScaleGroups.has(column)) {
+          vals = vals.sort((a, b) => {
+            const aLow = /^≤ /.test(String(a));
+            const bLow = /^≤ /.test(String(b));
+            if (aLow !== bLow) return aLow ? -1 : 1;
+            return String(a).localeCompare(String(b), "zh-Hant", { numeric: true });
+          });
+        }
         vals.slice(1).forEach((level) => {
           names.push(`${column}=${level}`);
           complete.forEach((item, i) => { if (!matrix[i]) matrix[i] = []; matrix[i].push(String(item.row[column]) === String(level) ? 1 : 0); });
@@ -1226,7 +1252,11 @@
       catch (error) { setStatus(error.message, true); }
       finally { event.target.value = ""; }
     });
-    $("scale-group-method").addEventListener("change", updateScaleGroupMethod);
+    $("scale-group-method").addEventListener("change", () => {
+      updateScaleGroupMethod();
+      updateAutomaticScaleCutpoint();
+    });
+    $("scale-source").addEventListener("change", updateAutomaticScaleCutpoint);
     $("create-scale-groups").addEventListener("click", createScaleGroups);
     $("missing-columns").addEventListener("change", renderData);
     $("data-prev-page").addEventListener("click", () => { dataPage--; renderData(); });
