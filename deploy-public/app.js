@@ -873,12 +873,11 @@
       } else {
         let vals = levels(column, complete.map((item) => item.row));
         if (state.generatedScaleGroups.has(column)) {
-          vals = vals.sort((a, b) => {
-            const aLow = /^≤ /.test(String(a));
-            const bLow = /^≤ /.test(String(b));
-            if (aLow !== bLow) return aLow ? -1 : 1;
-            return String(a).localeCompare(String(b), "zh-Hant", { numeric: true });
-          });
+          const lowLevel = vals.find((value) => /^≤ /.test(String(value)));
+          const remaining = vals
+            .filter((value) => value !== lowLevel)
+            .sort((a, b) => String(a).localeCompare(String(b), "zh-Hant", { numeric: true }));
+          vals = lowLevel ? [lowLevel, ...remaining] : vals;
         }
         vals.slice(1).forEach((level) => {
           names.push(`${column}=${level}`);
