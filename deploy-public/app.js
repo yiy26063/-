@@ -146,17 +146,18 @@ S024,68,Intervention,5.4,23,Censored`;
   function populateSelect(id, options, { blank = false, preferred = [], multiple = false } = {}) {
     const select = $(id);
     const old = multiple ? [...select.selectedOptions].map((option) => option.value) : select.value;
+    const optionValues = [...new Set(options.map((value) => String(value)))];
     select.multiple = multiple;
     select.replaceChildren();
     if (blank && !multiple) select.add(new Option("不分組", ""));
-    options.forEach((value) => select.add(new Option(value, value)));
+    optionValues.forEach((value) => select.add(new Option(value, value)));
     if (multiple) {
-      const selected = old.filter((value) => options.includes(value));
-      const chosen = selected.length ? selected : options.filter((value) => preferred.some((hint) => value.toLowerCase().includes(hint.toLowerCase())));
+      const selected = old.filter((value) => optionValues.includes(value));
+      const chosen = selected.length ? selected : optionValues.filter((value) => preferred.some((hint) => value.toLowerCase().includes(hint.toLowerCase())));
       [...select.options].forEach((option) => { option.selected = chosen.includes(option.value); });
     } else {
-      const oldStillValid = options.includes(old);
-      const chosen = oldStillValid ? old : (options.find((value) => preferred.some((hint) => value.toLowerCase().includes(hint.toLowerCase()))) || options[0] || "");
+      const oldStillValid = optionValues.includes(old);
+      const chosen = oldStillValid ? old : (optionValues.find((value) => preferred.some((hint) => value.toLowerCase().includes(hint.toLowerCase()))) || optionValues[0] || "");
       select.value = chosen;
     }
   }
