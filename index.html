@@ -4,111 +4,226 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f8f6">
-  <meta name="description" content="整合資料整理、生物統計分析、存活分析與投稿級圖表的研究工作平台。">
+  <meta name="description" content="在瀏覽器中執行生物統計分析、存活分析與投稿級研究繪圖。">
   <title>BioStat Studio｜生物統計繪圖平台</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jstat@1.9.6/dist/jstat.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <style>
-    :root {
-      color-scheme: light;
-      font-family: "DM Sans", "Noto Sans TC", sans-serif;
-      background: #f5f8f6;
-      color: #202b25;
-      font-synthesis: none;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: "DM Sans", "Noto Sans TC", sans-serif; }
-    header {
-      min-height: 66px;
-      padding: 10px clamp(16px, 3vw, 40px);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      background: #fff;
-      border-bottom: 1px solid #e4ebe6;
-    }
-    .brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
-    .brand-mark {
-      width: 40px;
-      height: 40px;
-      display: grid;
-      place-items: center;
-      border-radius: 13px;
-      color: white;
-      background: #176b54;
-    }
-    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
-    .brand-subtitle { margin-top: 2px; color: #78877e; font-size: 11px; }
-    .actions { display: flex; align-items: center; gap: 12px; }
-    .privacy-note { color: #78877e; font-size: 11px; }
-    .open-link {
-      padding: 9px 13px;
-      border: 1px solid #dce8df;
-      border-radius: 10px;
-      color: #34765a;
-      font-size: 12px;
-      font-weight: 600;
-      text-decoration: none;
-      white-space: nowrap;
-    }
-    .open-link:hover { background: #f4f8f4; }
-    main { padding: 12px; }
-    iframe {
-      display: block;
-      width: 100%;
-      height: calc(100vh - 92px);
-      min-height: 720px;
-      border: 0;
-      border-radius: 14px;
-      background: #fff;
-    }
-    .load-status { padding: 10px 4px; color: #66776c; font-size: 13px; }
-    @media (max-width: 640px) {
-      header { min-height: 60px; padding-inline: 12px; }
-      .privacy-note { display: none; }
-      .open-link { padding: 8px 10px; font-size: 11px; }
-      main { padding: 6px; }
-      iframe { height: calc(100vh - 72px); min-height: 680px; border-radius: 10px; }
-    }
+    :root { color-scheme:light; font-family:"DM Sans","Noto Sans TC",sans-serif; background:#f5f8f6; color:#202b25; font-synthesis:none; }
+    * { box-sizing:border-box; }
+    body { margin:0; }
+    header { position:sticky; top:0; z-index:5; min-height:66px; padding:10px clamp(14px,3vw,40px); display:flex; align-items:center; justify-content:space-between; gap:16px; background:#fff; border-bottom:1px solid #e4ebe6; }
+    .brand { display:flex; align-items:center; gap:11px; color:inherit; text-decoration:none; }
+    .brand-mark { width:40px;height:40px;display:grid;place-items:center;border-radius:13px;color:white;background:#176b54; }
+    .brand-title { font-size:16px;font-weight:700;letter-spacing:-.02em; }
+    .brand-subtitle { margin-top:2px;color:#78877e;font-size:11px; }
+    .privacy { color:#78877e;font-size:11px; }
+    main { max-width:1500px;margin:0 auto;padding:18px clamp(10px,2vw,28px) 40px; }
+    .intro { margin:4px 0 16px; }
+    h1 { margin:0;font-size:22px;letter-spacing:-.025em;color:#23342b; }
+    .intro p { margin:5px 0 0;color:#718078;font-size:13px; }
+    .tabs { display:flex;gap:6px;overflow-x:auto;padding:5px;border:1px solid #e4ebe6;border-radius:14px;background:#fff; }
+    .tab { flex:0 0 auto;padding:10px 16px;border:0;border-radius:10px;background:transparent;color:#607066;font:600 13px "DM Sans","Noto Sans TC",sans-serif;cursor:pointer; }
+    .tab[aria-selected="true"] { background:#176b54;color:#fff; }
+    .panel { display:none;margin-top:14px;padding:20px;border:1px solid #e4ebe6;border-radius:16px;background:#fff;box-shadow:0 8px 28px rgba(37,54,43,.035); }
+    .panel.active { display:block; }
+    h2 { margin:0 0 14px;font-size:17px;color:#34443a; }
+    h3 { margin:20px 0 10px;font-size:15px;color:#405047; }
+    .muted { color:#7c8981;font-size:12px;line-height:1.55; }
+    .grid { display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end; }
+    label { display:block;color:#69796f;font-size:12px;font-weight:600; }
+    input,select,button { font:inherit; }
+    input[type="text"],input[type="number"],select:not([multiple]) { width:100%;margin-top:5px;padding:9px 10px;border:1px solid #dfe7e1;border-radius:9px;background:#fcfdfc;color:#34443a;font-size:13px; }
+    select[multiple] { width:100%;min-height:90px;margin-top:5px;padding:6px;border:1px solid #dfe7e1;border-radius:9px;background:#fcfdfc;color:#34443a;font-size:12px; }
+    input[type="file"] { display:block;margin-top:8px;font-size:13px; }
+    button.action { border:0;border-radius:9px;padding:10px 14px;background:#176b54;color:#fff;font-size:13px;font-weight:600;cursor:pointer; }
+    button.action.secondary { border:1px solid #dce8df;background:#f7faf8;color:#34765a; }
+    button.action:disabled { opacity:.45;cursor:not-allowed; }
+    .actions { display:flex;flex-wrap:wrap;gap:8px;align-items:end; }
+    .notice { margin:12px 0;padding:10px 12px;border-radius:10px;background:#edf4ef;color:#52675a;font-size:12px;line-height:1.55; }
+    .status { min-height:20px;margin-top:8px;color:#62776b;font-size:12px; }
+    .status.error { color:#a2534c; }
+    .metrics { display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0; }
+    .metric { padding:12px;border:1px solid #e7ece8;border-radius:11px;background:#fafcfb; }
+    .metric span { display:block;color:#78877e;font-size:11px; }
+    .metric strong { display:block;margin-top:5px;color:#2e493a;font-size:19px; }
+    .table-wrap { max-width:100%;overflow:auto;border:1px solid #e7ece8;border-radius:10px; }
+    table { width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap; }
+    th,td { padding:8px 10px;border-bottom:1px solid #edf1ee;text-align:left; }
+    th { position:sticky;top:0;background:#f4f8f5;color:#516258;font-weight:700; }
+    tr:last-child td { border-bottom:0; }
+    .output { margin-top:14px; }
+    .plot { min-height:360px;width:100%; }
+    details { margin:14px 0;border:1px solid #e7ece8;border-radius:10px;padding:11px 13px; }
+    summary { color:#46594d;font-size:13px;font-weight:700;cursor:pointer; }
+    .inline-check { display:flex;align-items:center;gap:7px;margin:12px 0;color:#52675a;font-size:12px; }
+    .plot-buttons { display:flex;gap:8px;flex-wrap:wrap;margin:8px 0; }
+    footer { padding:16px 0;color:#929d95;font-size:11px; }
+    @media(max-width:640px) { .privacy{display:none}.panel{padding:14px}.tab{padding:9px 12px}.plot{min-height:300px} }
   </style>
 </head>
 <body>
   <header>
     <a class="brand" href="./" aria-label="BioStat Studio 首頁">
-      <span class="brand-mark" aria-hidden="true">
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none">
-          <path d="M3 12h4l2.2-6 4.1 12 2.4-6H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </span>
-      <span>
-        <span class="brand-title">BioStat Studio</span>
-        <span class="brand-subtitle">生物統計繪圖平台</span>
-      </span>
+      <span class="brand-mark" aria-hidden="true">∿</span>
+      <span><span class="brand-title">BioStat Studio</span><span class="brand-subtitle">生物統計繪圖平台</span></span>
     </a>
-    <div class="actions">
-      <span class="privacy-note">資料由目前執行工作台的主機處理</span>
-      <a id="open-workbench" class="open-link" href="/stats/" target="_blank" rel="noopener noreferrer">另開工作台</a>
-    </div>
+    <span class="privacy">所有資料與分析皆在你的瀏覽器中執行，不會上傳至伺服器。</span>
   </header>
   <main>
-    <div id="load-status" class="load-status" role="status">正在載入生物統計工作台…</div>
-    <iframe id="workbench" title="BioStat Studio 生物統計工作台" allow="clipboard-read; clipboard-write"></iframe>
-  </main>
-  <script>
-    const workbench = document.getElementById("workbench");
-    const openLink = document.getElementById("open-workbench");
-    const loadStatus = document.getElementById("load-status");
-    const workbenchUrl = window.location.protocol === "file:"
-      ? "http://127.0.0.1:8501/"
-      : "/stats/";
+    <section class="intro">
+      <h1>生物統計繪圖平台</h1>
+      <p>匯入研究資料、執行統計分析，並製作可調整與匯出的投稿級圖表。</p>
+    </section>
+    <nav class="tabs" role="tablist" aria-label="分析功能">
+      <button class="tab" role="tab" aria-selected="true" data-tab="data">匯入資料與明細</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="descriptive">描述統計</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="categorical">卡方檢定</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="survival">存活率分析</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="plots">投稿級繪圖</button>
+    </nav>
 
-    workbench.src = workbenchUrl;
-    openLink.href = workbenchUrl;
-    workbench.addEventListener("load", () => {
-      loadStatus.hidden = true;
-    });
-  </script>
+    <section class="panel active" id="panel-data" role="tabpanel">
+      <h2>匯入資料與明細</h2>
+      <p class="muted">支援 CSV、XLS、XLSX；預設載入合成生物統計示範資料。上傳檔案只在目前瀏覽器記憶體處理。</p>
+      <label>上傳 CSV 或 Excel 檔案<input id="file-input" type="file" accept=".csv,.xls,.xlsx"></label>
+      <div id="data-status" class="status" role="status"></div>
+      <div id="data-metrics" class="metrics"></div>
+      <h3>缺失值處理</h3>
+      <div class="grid">
+        <label>依據欄位判斷缺失值（可複選）
+          <select id="missing-columns" multiple></select>
+        </label>
+        <div class="actions">
+          <button id="drop-missing" class="action">刪除含缺失值資料列</button>
+          <button id="restore-data" class="action secondary">還原原始資料</button>
+        </div>
+      </div>
+      <p id="missing-summary" class="muted"></p>
+      <h3>資料明細</h3>
+      <div id="data-table" class="table-wrap"></div>
+      <p id="data-limit-note" class="muted" hidden></p>
+    </section>
+
+    <section class="panel" id="panel-descriptive" role="tabpanel">
+      <h2>描述統計與其他檢定</h2>
+      <div class="grid">
+        <label>數值欄位（可複選）<select id="desc-numeric" multiple></select></label>
+        <label>分組欄位（選填）<select id="desc-group"></select></label>
+      </div>
+      <div id="desc-output" class="output"></div>
+      <details>
+        <summary>參數／無母數檢定與相關分析</summary>
+        <div class="grid" style="margin-top:12px">
+          <label>檢定方法
+            <select id="test-method">
+              <option>Welch t-test</option><option>Mann–Whitney U</option>
+              <option>One-way ANOVA</option><option>Kruskal–Wallis</option>
+              <option>Pearson 相關</option><option>Spearman 等級相關</option>
+            </select>
+          </label>
+          <label>數值欄位 X<select id="test-x"></select></label>
+          <label>數值欄位 Y<select id="test-y"></select></label>
+          <label>分組欄位<select id="test-group"></select></label>
+        </div>
+        <button id="run-test" class="action" style="margin-top:10px">執行檢定</button>
+        <div id="test-output" class="output"></div>
+      </details>
+    </section>
+
+    <section class="panel" id="panel-categorical" role="tabpanel">
+      <h2>卡方獨立性檢定</h2>
+      <div class="grid">
+        <label>列變數<select id="chi-row"></select></label>
+        <label>欄變數<select id="chi-col"></select></label>
+        <label>檢定方法<select id="chi-method"><option value="chi">Pearson 卡方</option><option value="fisher">Fisher 精確檢定（2×2）</option></select></label>
+      </div>
+      <button id="run-chi" class="action" style="margin-top:12px">執行檢定</button>
+      <div id="chi-output" class="output"></div>
+    </section>
+
+    <section class="panel" id="panel-survival" role="tabpanel">
+      <h2>存活率分析</h2>
+      <div class="grid">
+        <label>追蹤時間欄位<select id="surv-time"></select></label>
+        <label>事件狀態欄位<select id="surv-event"></select></label>
+        <label>事件值<select id="surv-event-value"></select></label>
+        <label>分層欄位（選填）<select id="surv-group"></select></label>
+        <label>曲線估計<select id="surv-method"><option value="km">Kaplan–Meier（非母數）</option><option value="weibull">Weibull（有母數）</option></select></label>
+      </div>
+      <label class="inline-check"><input id="surv-ci" type="checkbox" checked>顯示 Kaplan–Meier 95% 信賴區間</label>
+      <button id="run-survival" class="action">執行存活分析</button>
+      <div id="surv-output" class="output"></div>
+      <div id="surv-plot" class="plot"></div>
+      <div class="plot-buttons"><button class="action secondary" data-download="surv-plot" data-format="png">下載曲線 PNG</button><button class="action secondary" data-download="surv-plot" data-format="svg">下載曲線 SVG</button></div>
+      <details>
+        <summary>Cox 比例風險迴歸</summary>
+        <div class="grid" style="margin-top:12px">
+          <label>Cox 追蹤時間<select id="cox-time"></select></label>
+          <label>Cox 事件狀態<select id="cox-event"></select></label>
+          <label>事件值<select id="cox-event-value"></select></label>
+          <label>解釋變數（可複選）<select id="cox-covariates" multiple></select></label>
+          <label>L2 penalizer<input id="cox-penalizer" type="number" min="0" max="10" step=".01" value="0"></label>
+        </div>
+        <button id="run-cox" class="action" style="margin-top:10px">估計 Cox 模型</button>
+        <div id="cox-output" class="output"></div>
+        <div id="cox-plot" class="plot"></div>
+        <div class="plot-buttons"><button class="action secondary" data-download="cox-plot" data-format="png">下載 HR 圖 PNG</button><button class="action secondary" data-download="cox-plot" data-format="svg">下載 HR 圖 SVG</button></div>
+      </details>
+    </section>
+
+    <section class="panel" id="panel-plots" role="tabpanel">
+      <h2>投稿級繪圖</h2>
+      <div class="grid">
+        <label>圖表類型<select id="plot-type"><option value="box">盒鬚圖</option><option value="scatter">散佈圖</option><option value="bar">長條圖（平均值與 95% CI）</option></select></label>
+        <label>X／分組欄位<select id="plot-x"></select></label>
+        <label>Y／數值欄位<select id="plot-y"></select></label>
+      </div>
+      <details open>
+        <summary>圖形版面與座標軸設定</summary>
+        <p class="muted">先選擇要調整的圖表；版面設定會分別保留並即時套用。</p>
+        <div class="grid" style="margin-top:12px">
+          <label>套用至圖表<select id="plot-target"><option value="research">投稿級研究圖</option><option value="survival">Kaplan–Meier／Weibull</option><option value="cox">Cox 迴歸</option><option value="roc">ROC 曲線</option></select></label>
+          <label>圖表標題<input id="plot-title" placeholder="使用預設標題"></label>
+          <label>X 軸標籤<input id="plot-x-label" value=""></label>
+          <label>Y 軸標籤<input id="plot-y-label" value=""></label>
+          <label>字型<select id="plot-font"><option value="Arial">Arial</option><option value="Noto Sans TC">Noto Sans TC</option><option value="Georgia">Georgia</option><option value="serif">Serif</option></select></label>
+          <label>字級<input id="plot-font-size" type="number" min="8" max="30" value="14"></label>
+          <label>配色<select id="plot-palette"><option value="Set2">Set2</option><option value="Dark2">Dark2</option><option value="Set1">Set1</option><option value="Pastel1">Pastel1</option><option value="Viridis">Viridis</option><option value="colorblind">色覺友善</option></select></label>
+          <label>X 軸最小值<input id="plot-x-min" type="number" step="any" placeholder="自動"></label>
+          <label>X 軸最大值<input id="plot-x-max" type="number" step="any" placeholder="自動"></label>
+          <label>X 軸刻度間距<input id="plot-x-step" type="number" min="0" step="any" placeholder="自動"></label>
+          <label>Y 軸最小值<input id="plot-y-min" type="number" step="any" placeholder="自動"></label>
+          <label>Y 軸最大值<input id="plot-y-max" type="number" step="any" placeholder="自動"></label>
+          <label>Y 軸刻度間距<input id="plot-y-step" type="number" min="0" step="any" placeholder="自動"></label>
+        </div>
+      </details>
+      <button id="draw-plot" class="action">繪製圖表</button>
+      <div id="plot-output" class="output"></div>
+      <div id="research-plot" class="plot"></div>
+      <div class="plot-buttons"><button class="action secondary" data-download="research-plot" data-format="png">下載高解析度 PNG</button><button class="action secondary" data-download="research-plot" data-format="svg">下載 SVG 向量圖</button></div>
+      <details>
+        <summary>ROC 分析與曲線</summary>
+        <div class="grid" style="margin-top:12px">
+          <label>二元結果欄位<select id="roc-target"></select></label>
+          <label>預測分數欄位<select id="roc-score"></select></label>
+          <label>陽性類別<select id="roc-positive"></select></label>
+          <label>分數方向<select id="roc-direction"><option value="high">分數越高越可能為陽性</option><option value="low">分數越低越可能為陽性</option></select></label>
+          <label>Bootstrap 次數<input id="roc-bootstrap" type="number" min="200" max="3000" step="200" value="1000"></label>
+        </div>
+        <button id="run-roc" class="action" style="margin-top:10px">執行 ROC 分析</button>
+        <div id="roc-output" class="output"></div>
+        <div id="roc-plot" class="plot"></div>
+        <div class="plot-buttons"><button class="action secondary" data-download="roc-plot" data-format="png">下載 ROC PNG</button><button class="action secondary" data-download="roc-plot" data-format="svg">下載 ROC SVG</button></div>
+      </details>
+    </section>
+
+    <footer>BioStat Studio｜本機瀏覽器端分析。統計方法與研究假設請依研究設計審慎解讀。</footer>
+  </main>
+  <script src="./app.js"></script>
 </body>
 </html>
