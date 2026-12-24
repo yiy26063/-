@@ -4,7 +4,7 @@
 
 ## 發布
 
-1. 將 `index.html`、`app.js` 與 `biostatistics_demo.csv` 放在 GitHub 儲存庫根目錄。
+1. 將 `index.html` 與 `app.js` 放在 GitHub 儲存庫根目錄。
 2. 在儲存庫 **Settings → Pages → Build and deployment** 選擇 **Deploy from a branch**。
 3. 選擇 `main` 分支及 `/(root)` 資料夾並儲存。
 4. 等待 Pages 工作完成後，從 Pages 設定顯示的網址開啟網站。本儲存庫的專案網站網址為 `https://yiy26063.github.io/-/`。
@@ -19,4 +19,4 @@
 
 ## 研究資料提醒
 
-本平台提供的示範資料為合成資料。使用者仍應依機構規範及研究倫理要求，確認資料使用權限；匯入研究檔案前請先閱讀並遵守瀏覽器、網路及第三方 CDN 的資料政策。
+本平台不附帶或預載示範資料。使用者匯入研究資料前，仍應依機構規範及研究倫理要求確認資料使用權限，並遵守瀏覽器、網路及第三方 CDN 的資料政策。

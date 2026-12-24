@@ -26,8 +26,6 @@ from scipy import stats
 from sklearn.metrics import auc, roc_curve
 
 
-ROOT = Path(__file__).resolve().parent
-DEFAULT_DATA = ROOT / "biostatistics_demo.csv"
 PALETTES = ["deep", "muted", "colorblind", "pastel", "bright", "dark"]
 FONT_CANDIDATES = [
     "PingFang TC",
@@ -60,12 +58,6 @@ def read_dataset(name: str, content: bytes) -> pd.DataFrame:
     if suffix in {".xls", ".xlsx"}:
         return pd.read_excel(stream, sheet_name=0)
     raise ValueError("支援的檔案格式為 CSV、XLS 與 XLSX。")
-
-
-def default_dataset() -> tuple[pd.DataFrame, str]:
-    if DEFAULT_DATA.exists():
-        return pd.read_csv(DEFAULT_DATA, encoding="utf-8-sig"), DEFAULT_DATA.name
-    raise FileNotFoundError("請在左側上傳 CSV、XLS 或 XLSX 研究資料。")
 
 
 def clean_numeric(series: pd.Series) -> pd.Series:
@@ -1557,21 +1549,16 @@ def main() -> None:
             help="Excel 使用第一個工作表；檔案會由目前執行此工作台的主機處理。",
             key="research-data-uploader",
         )
-        if uploaded is not None:
-            content = uploaded.getvalue()
-            signature = hashlib.sha256(uploaded.name.encode("utf-8") + content).hexdigest()
-            source = uploaded.name
-        else:
-            content = None
-            signature = f"default:{DEFAULT_DATA.resolve()}"
-            source = DEFAULT_DATA.name
+        if uploaded is None:
+            st.info("尚未匯入資料，請上傳 CSV 或 Excel 檔案開始分析。")
+            st.stop()
 
+        content = uploaded.getvalue()
+        signature = hashlib.sha256(uploaded.name.encode("utf-8") + content).hexdigest()
+        source = uploaded.name
         if st.session_state.get("dataset_signature") != signature:
             try:
-                if uploaded is not None and content is not None:
-                    loaded_data = read_dataset(source, content)
-                else:
-                    loaded_data, source = default_dataset()
+                loaded_data = read_dataset(source, content)
             except (OSError, ValueError, ImportError, pd.errors.ParserError) as error:
                 st.error(f"無法讀取資料：{error}")
                 st.stop()
