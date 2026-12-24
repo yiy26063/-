@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path
+import hashlib
 import re
 import warnings
 
@@ -26,8 +27,7 @@ from sklearn.metrics import auc, roc_curve
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DATA = ROOT / "optional_default_dataset.xlsx"
-FALLBACK_DATA = ROOT / "monthly_sales.csv"
+DEFAULT_DATA = ROOT / "biostatistics_demo.csv"
 PALETTES = ["deep", "muted", "colorblind", "pastel", "bright", "dark"]
 FONT_CANDIDATES = [
     "PingFang TC",
@@ -64,10 +64,8 @@ def read_dataset(name: str, content: bytes) -> pd.DataFrame:
 
 def default_dataset() -> tuple[pd.DataFrame, str]:
     if DEFAULT_DATA.exists():
-        return pd.read_excel(DEFAULT_DATA, sheet_name=0), DEFAULT_DATA.name
-    if FALLBACK_DATA.exists():
-        return pd.read_csv(FALLBACK_DATA, encoding="utf-8-sig"), FALLBACK_DATA.name
-    raise FileNotFoundError("請在左側上傳 CSV、XLS 或 XLSX 檔案。")
+        return pd.read_csv(DEFAULT_DATA, encoding="utf-8-sig"), DEFAULT_DATA.name
+    raise FileNotFoundError("請在左側上傳 CSV、XLS 或 XLSX 研究資料。")
 
 
 def clean_numeric(series: pd.Series) -> pd.Series:
@@ -147,7 +145,10 @@ def preferred_option(options: list[str], preferred: list[str]) -> int:
 
 def is_event_value(value: object) -> bool:
     text = str(value).strip().lower()
-    if any(token in text for token in ("deceased", "dead", "death", "死亡", "逝世")):
+    if any(
+        token in text
+        for token in ("event", "positive", "deceased", "dead", "death", "死亡", "逝世")
+    ):
         return True
     try:
         return float(value) == 1
@@ -811,7 +812,10 @@ def render_roc(
     target_column = st.selectbox(
         "二元真實結果",
         targets,
-        index=preferred_option(targets, ["OS status", "Overall Survival Status"]),
+        index=preferred_option(
+            targets,
+            ["Event Status", "OS status", "Overall Survival Status"],
+        ),
         key="roc-target",
     )
     score_options = [column for column in scores if column != target_column]
@@ -821,7 +825,10 @@ def render_roc(
     score_column = st.selectbox(
         "預測分數",
         score_options,
-        index=preferred_option(score_options, ["Diagnosis Age", "TMB", "Mutation Count"]),
+        index=preferred_option(
+            score_options,
+            ["Biomarker Level", "Diagnosis Age", "TMB", "Mutation Count"],
+        ),
         key="roc-score",
     )
     levels = sorted(frame[target_column].dropna().unique().tolist(), key=str)
@@ -1120,7 +1127,10 @@ def render_survival(
     event_col = st.selectbox(
         "事件狀態欄位",
         event_columns,
-        index=preferred_option(event_columns, ["OS status", "Overall Survival Status"]),
+        index=preferred_option(
+            event_columns,
+            ["Event Status", "OS status", "Overall Survival Status"],
+        ),
         key="survival-event-column",
     )
     event_values = sorted(frame[event_col].dropna().unique().tolist(), key=str)
@@ -1330,7 +1340,10 @@ def render_cox(
     event_col = st.selectbox(
         "事件狀態欄位",
         event_columns,
-        index=preferred_option(event_columns, ["OS status", "Overall Survival Status"]),
+        index=preferred_option(
+            event_columns,
+            ["Event Status", "OS status", "Overall Survival Status"],
+        ),
         key="cox-event-column",
     )
     event_values = sorted(frame[event_col].dropna().unique().tolist(), key=str)
@@ -1354,7 +1367,11 @@ def render_cox(
             or frame[column].nunique(dropna=True) <= 10
         )
     ]
-    defaults = [column for column in ["Diagnosis Age", "Sex"] if column in covariate_options]
+    defaults = [
+        column
+        for column in ["Age", "Treatment Group", "Diagnosis Age", "Sex"]
+        if column in covariate_options
+    ]
     covariates = st.multiselect(
         "解釋變數（類別欄位會以 reference coding 建立虛擬變數；狀態／事件欄位不列入）",
         covariate_options,
@@ -1512,21 +1529,13 @@ def render_cox(
 
 
 def main() -> None:
-    st.title("統計分析工作台")
+    st.title("BioStat Studio｜生物統計繪圖平台")
     st.markdown(
-        "描述統計、參數與無母數檢定、ROC、生存分析與可投稿級圖表。"
+        "從資料整理、統計分析到投稿級圖表，整合於單一研究工作流程。"
         "所有計算在執行此 Streamlit 程式的環境中完成。"
     )
 
     with st.sidebar:
-        st.header("資料")
-        uploaded = st.file_uploader(
-            "匯入 CSV / Excel",
-            type=["csv", "xls", "xlsx"],
-            help="Excel 使用第一個工作表；上傳內容會由目前執行的 Streamlit 主機處理。",
-        )
-        st.caption("若未上傳，使用資料夾內的模擬銷售 CSV。")
-        st.divider()
         st.header("繪圖外觀")
         installed_fonts = {font.name for font in font_manager.fontManager.ttflist}
         fonts = [font for font in FONT_CANDIDATES if font in installed_fonts]
@@ -1539,38 +1548,102 @@ def main() -> None:
         dpi = st.select_slider("PNG 解析度（DPI）", options=[150, 300, 450, 600], value=300)
         st.caption("SVG 為向量格式；PNG 依此 DPI 輸出。")
 
-    try:
+    tabs = st.tabs(["匯入資料與明細", "描述統計", "卡方檢定", "存活率分析", "投稿級繪圖"])
+    with tabs[0]:
+        st.subheader("匯入研究資料")
+        uploaded = st.file_uploader(
+            "上傳 CSV 或 Excel 檔案",
+            type=["csv", "xls", "xlsx"],
+            help="Excel 使用第一個工作表；檔案會由目前執行此工作台的主機處理。",
+            key="research-data-uploader",
+        )
         if uploaded is not None:
-            data = read_dataset(uploaded.name, uploaded.getvalue())
+            content = uploaded.getvalue()
+            signature = hashlib.sha256(uploaded.name.encode("utf-8") + content).hexdigest()
             source = uploaded.name
         else:
-            data, source = default_dataset()
-    except (OSError, ValueError, ImportError, pd.errors.ParserError) as error:
-        st.error(f"無法讀取資料：{error}")
-        st.stop()
+            content = None
+            signature = f"default:{DEFAULT_DATA.resolve()}"
+            source = DEFAULT_DATA.name
 
-    if data.empty:
-        st.error("資料檔沒有資料列。")
-        st.stop()
-    data.columns = [str(column).strip() for column in data.columns]
-    data = data.loc[:, ~data.columns.duplicated()]
-    st.caption(f"目前資料：**{source}**　·　{len(data):,} 筆　·　{len(data.columns):,} 欄")
-    st.info(
-        "隱私提醒：本機執行時資料留在本機；若部署到雲端或遠端伺服器，"
-        "上傳資料會送至該主機處理。公開部署前請勿附帶或上傳未經授權的個人／醫療資料。"
-    )
+        if st.session_state.get("dataset_signature") != signature:
+            try:
+                if uploaded is not None and content is not None:
+                    loaded_data = read_dataset(source, content)
+                else:
+                    loaded_data, source = default_dataset()
+            except (OSError, ValueError, ImportError, pd.errors.ParserError) as error:
+                st.error(f"無法讀取資料：{error}")
+                st.stop()
 
-    numbers = numeric_columns(data)
-    tabs = st.tabs(["資料概況與描述統計", "統計檢定", "Seaborn 繪圖", "生存分析", "ROC 分析"])
-    with tabs[0]:
+            if loaded_data.empty:
+                st.error("資料檔沒有資料列。")
+                st.stop()
+            loaded_data.columns = [str(column).strip() for column in loaded_data.columns]
+            loaded_data = loaded_data.loc[:, ~loaded_data.columns.duplicated()].copy()
+            st.session_state["dataset_signature"] = signature
+            st.session_state["dataset_source"] = source
+            st.session_state["original_data"] = loaded_data.copy()
+            st.session_state["analysis_data"] = loaded_data.copy()
+
+        data = st.session_state["analysis_data"]
+        source = st.session_state["dataset_source"]
+        if data.empty:
+            st.error("目前資料沒有資料列，請重新匯入或還原原始資料。")
+            st.stop()
+
+        st.caption(f"目前資料：**{source}**　·　{len(data):,} 筆　·　{len(data.columns):,} 欄")
+        st.info(
+            "資料在記憶體中處理。若部署於遠端主機，上傳檔案會送至該主機；"
+            "請勿上傳未經授權或不適合公開處理的個人與研究資料。"
+        )
         metric_row(
             [
                 ("資料列", f"{len(data):,}"),
                 ("欄位", f"{len(data.columns):,}"),
-                ("數值欄位", f"{len(numbers):,}"),
                 ("缺失值總數", f"{int(data.isna().sum().sum()):,}"),
+                ("含缺失值資料列", f"{int(data.isna().any(axis=1).sum()):,}"),
             ]
         )
+
+        st.subheader("缺失值處理")
+        selected_missing_columns = st.multiselect(
+            "依據哪些欄位判斷缺失值",
+            options=data.columns.tolist(),
+            default=data.columns.tolist(),
+            help="刪除在所選欄位中至少有一個缺失值的資料列。",
+            key="missing-value-columns",
+        )
+        rows_with_missing = (
+            int(data[selected_missing_columns].isna().any(axis=1).sum())
+            if selected_missing_columns
+            else 0
+        )
+        drop_col, restore_col = st.columns(2)
+        if drop_col.button(
+            f"刪除含缺失值的資料列（{rows_with_missing} 筆）",
+            disabled=not selected_missing_columns or rows_with_missing == 0,
+            key="drop-missing-rows",
+            width="stretch",
+        ):
+            cleaned_data = data.dropna(subset=selected_missing_columns).reset_index(drop=True)
+            if cleaned_data.empty:
+                st.warning("刪除後會沒有任何資料列，未變更目前資料。")
+            else:
+                st.session_state["analysis_data"] = cleaned_data
+                data = cleaned_data
+                st.success(f"已刪除 {rows_with_missing} 筆含缺失值資料列；目前保留 {len(data):,} 筆。")
+        if restore_col.button(
+            "還原原始資料",
+            key="restore-original-data",
+            width="stretch",
+        ):
+            data = st.session_state["original_data"].copy()
+            st.session_state["analysis_data"] = data
+            st.success(f"已還原「{source}」的原始資料，共 {len(data):,} 筆。")
+
+        st.subheader("資料明細")
+        st.dataframe(data, width="stretch", height=440, hide_index=True)
         profile = pd.DataFrame(
             {
                 "資料型態": data.dtypes.astype(str),
@@ -1579,52 +1652,72 @@ def main() -> None:
                 "唯一值": data.nunique(dropna=True),
             }
         )
-        st.subheader("欄位與缺失概況")
-        st.dataframe(profile, width="stretch")
-        render_descriptive(data, numbers)
+        with st.expander("欄位與缺失值摘要"):
+            st.dataframe(profile, width="stretch")
+        numbers = numeric_columns(data)
+
+    data = st.session_state["analysis_data"]
+    source = st.session_state["dataset_source"]
+    numbers = numeric_columns(data)
+    if data.empty:
+        st.error("目前資料沒有資料列，請回到「匯入資料與明細」還原或重新匯入資料。")
+        st.stop()
 
     with tabs[1]:
-        test = st.selectbox(
-            "統計方法",
-            [
-                "Welch t-test",
-                "Mann–Whitney U（無母數二組）",
-                "One-way ANOVA",
-                "Kruskal–Wallis（無母數多組）",
-                "卡方獨立性檢定",
-                "Fisher 精確檢定（2×2）",
-                "Pearson 相關分析",
-                "Spearman 等級相關",
-            ],
-            key="test-choice",
-        )
-        if test == "Welch t-test":
-            render_welch(data, numbers)
-        elif test == "Mann–Whitney U（無母數二組）":
-            render_mann_whitney(data, numbers)
-        elif test == "One-way ANOVA":
-            render_anova(data, numbers)
-        elif test == "Kruskal–Wallis（無母數多組）":
-            render_kruskal(data, numbers)
-        elif test == "卡方獨立性檢定":
-            render_chi_square(data)
-        elif test == "Fisher 精確檢定（2×2）":
-            render_fisher(data)
-        elif test == "Pearson 相關分析":
-            render_pearson(data, numbers)
-        else:
-            render_spearman(data, numbers)
-        st.caption("p 值為原始檢定 p 值，未做多重比較校正；請依研究設計檢查檢定假設。")
+        st.caption(f"分析資料：{source}　·　{len(data):,} 筆")
+        render_descriptive(data, numbers)
+        with st.expander("其他參數與無母數檢定、相關分析"):
+            test = st.selectbox(
+                "統計方法",
+                [
+                    "Welch t-test",
+                    "Mann–Whitney U（無母數二組）",
+                    "One-way ANOVA",
+                    "Kruskal–Wallis（無母數多組）",
+                    "Pearson 相關分析",
+                    "Spearman 等級相關",
+                ],
+                key="test-choice",
+            )
+            if test == "Welch t-test":
+                render_welch(data, numbers)
+            elif test == "Mann–Whitney U（無母數二組）":
+                render_mann_whitney(data, numbers)
+            elif test == "One-way ANOVA":
+                render_anova(data, numbers)
+            elif test == "Kruskal–Wallis（無母數多組）":
+                render_kruskal(data, numbers)
+            elif test == "Pearson 相關分析":
+                render_pearson(data, numbers)
+            else:
+                render_spearman(data, numbers)
+            st.caption("p 值為原始檢定 p 值，未做多重比較校正；請依研究設計檢查檢定假設。")
 
     with tabs[2]:
-        render_plot(data, numbers, palette, font, font_size, int(dpi))
+        st.caption(f"分析資料：{source}　·　{len(data):,} 筆")
+        test = st.radio(
+            "卡方分析方法",
+            ["卡方獨立性檢定", "Fisher 精確檢定（2×2）"],
+            horizontal=True,
+            key="categorical-test-choice",
+        )
+        if test == "卡方獨立性檢定":
+            render_chi_square(data)
+        else:
+            render_fisher(data)
+        st.caption("小樣本或預期次數偏低時，2×2 列聯表可選用 Fisher 精確檢定。")
 
     with tabs[3]:
+        st.caption(f"分析資料：{source}　·　{len(data):,} 筆")
         render_survival(data, numbers, palette, font, font_size, int(dpi))
         st.divider()
         render_cox(data, numbers, palette, font, font_size, int(dpi))
 
     with tabs[4]:
+        st.caption(f"分析資料：{source}　·　{len(data):,} 筆")
+        render_plot(data, numbers, palette, font, font_size, int(dpi))
+        st.divider()
+        st.subheader("ROC 曲線")
         render_roc(data, numbers, palette, font, font_size, int(dpi))
 
 

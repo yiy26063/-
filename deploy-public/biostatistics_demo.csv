@@ -1,0 +1,25 @@
+Subject ID,Age,Treatment Group,Biomarker Level,Follow-up Months,Event Status
+S001,48,Control,6.8,8,Event
+S002,55,Intervention,4.1,14,Censored
+S003,62,Control,3.8,11,Censored
+S004,51,Intervention,4.8,19,Censored
+S005,67,Control,6.1,5,Event
+S006,45,Intervention,4.4,22,Censored
+S007,59,Control,5.8,9,Event
+S008,63,Intervention,4.6,17,Censored
+S009,52,Control,4.0,13,Censored
+S010,70,Intervention,5.1,10,Event
+S011,57,Control,6.9,7,Event
+S012,49,Intervention,5.2,24,Censored
+S013,65,Control,6.2,6,Event
+S014,54,Intervention,4.3,16,Censored
+S015,60,Control,3.9,12,Censored
+S016,47,Intervention,5.5,21,Censored
+S017,72,Control,7.5,4,Event
+S018,58,Intervention,4.7,18,Censored
+S019,43,Control,3.6,15,Censored
+S020,66,Intervention,5.3,8,Event
+S021,53,Control,4.2,10,Censored
+S022,61,Intervention,5.0,20,Censored
+S023,50,Control,4.7,6,Event
+S024,68,Intervention,5.4,23,Censored
