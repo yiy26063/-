@@ -112,6 +112,34 @@
         </div>
       </div>
       <p id="missing-summary" class="muted"></p>
+      <h3>尺度變數分組</h3>
+      <p class="muted">選擇連續數值尺度變數，建立新的類別欄位供分組統計與繪圖使用；原始欄位會保留。</p>
+      <div class="grid">
+        <label>尺度變數
+          <select id="scale-source"></select>
+        </label>
+        <label>新分組欄位名稱（選填）
+          <input id="scale-group-name" type="text" maxlength="80" placeholder="留空時自動命名">
+        </label>
+        <label>分組方式
+          <select id="scale-group-method">
+            <option value="custom">自訂切點</option>
+            <option value="equal-width">等距區間</option>
+            <option value="quantile">分位數分組</option>
+          </select>
+        </label>
+        <label id="scale-cutpoints-control">切點（以逗號分隔）
+          <input id="scale-cutpoints" type="text" placeholder="例如：18.5, 25, 30">
+        </label>
+        <label id="scale-bin-count-control" hidden>組數（2–20）
+          <input id="scale-bin-count" type="number" min="2" max="20" step="1" value="4">
+        </label>
+        <div class="actions">
+          <button id="create-scale-groups" class="action" type="button">建立尺度分組</button>
+        </div>
+      </div>
+      <p id="scale-group-status" class="status" role="status"></p>
+      <div id="scale-group-output" class="output"></div>
       <details>
         <summary>查看含缺失值資料列（<span id="missing-rows-count">0</span> 列）</summary>
         <p class="muted">列出目前資料中任何欄位含缺失值的資料列；「資料列」編號不含標題列。</p>

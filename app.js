@@ -27,7 +27,7 @@ S022,61,Intervention,5.0,20,Censored
 S023,50,Control,4.7,6,Event
 S024,68,Intervention,5.4,23,Censored`;
 
-  const state = { headers: [], rows: [], originalRows: [], filename: "合成生物統計示範資料" };
+  const state = { headers: [], rows: [], originalRows: [], filename: "合成生物統計示範資料", generatedScaleGroups: new Set() };
   const rowsPerPage = 10;
   let dataPage = 1;
   let missingPage = 1;
@@ -318,6 +318,10 @@ S024,68,Intervention,5.4,23,Censored`;
     state.rows = dataset.rows;
     state.originalRows = dataset.rows.map((row) => ({ ...row }));
     state.filename = filename;
+    state.generatedScaleGroups.clear();
+    $("scale-group-name").value = "";
+    $("scale-group-output").replaceChildren();
+    $("scale-group-status").textContent = "";
     dataPage = 1;
     missingPage = 1;
     populateSelect("missing-columns", state.headers, { multiple: true });
@@ -333,6 +337,7 @@ S024,68,Intervention,5.4,23,Censored`;
     const events = cats.filter((column) => /status|event|vital/i.test(column)).concat(cats.filter((column) => !/status|event|vital/i.test(column)));
     populateSelect("desc-numeric", nums, { multiple: true, preferred: ["Age", "Biomarker", "Follow-up"] });
     populateSelect("desc-group", cats, { blank: true, preferred: ["Treatment Group", "Group", "Sex"] });
+    populateSelect("scale-source", nums, { preferred: ["Age", "Biomarker"] });
     refreshTestControls();
     populateSelect("chi-row", cats, { preferred: ["Treatment Group", "Group", "Sex"] });
     populateSelect("chi-col", cats, { preferred: ["Event Status", "status"] });
@@ -351,6 +356,83 @@ S024,68,Intervention,5.4,23,Censored`;
     refreshEventValues("surv-event", "surv-event-value");
     refreshEventValues("cox-event", "cox-event-value");
     refreshEventValues("roc-target", "roc-positive");
+  }
+  function updateScaleGroupMethod() {
+    const custom = $("scale-group-method").value === "custom";
+    $("scale-cutpoints-control").hidden = !custom;
+    $("scale-bin-count-control").hidden = custom;
+  }
+  function setScaleGroupStatus(message, error = false) {
+    $("scale-group-status").textContent = message;
+    $("scale-group-status").classList.toggle("error", error);
+  }
+  function createScaleGroups() {
+    try {
+      const source = $("scale-source").value;
+      if (!source) throw new Error("請先選擇尺度變數。");
+      const values = numbers(source);
+      if (!values.length) throw new Error("選取的尺度變數沒有有效數值。");
+      const method = $("scale-group-method").value;
+      let cuts;
+      let requestedBins = null;
+      if (method === "custom") {
+        const parts = $("scale-cutpoints").value.split(",").map((part) => part.trim());
+        if (!parts.length || parts.some((part) => !part)) throw new Error("請以逗號輸入一個以上的數值切點。");
+        cuts = parts.map(Number);
+        if (cuts.some((cut) => !Number.isFinite(cut))) throw new Error("自訂切點必須全部為有效數值。");
+        cuts.sort((a, b) => a - b);
+        if (new Set(cuts).size !== cuts.length) throw new Error("自訂切點不可重複。");
+      } else {
+        const binCount = Number($("scale-bin-count").value);
+        if (!Number.isInteger(binCount) || binCount < 2 || binCount > 20) throw new Error("組數請設定為 2 到 20 的整數。");
+        requestedBins = binCount;
+        const min = values.reduce((current, value) => Math.min(current, value), Infinity);
+        const max = values.reduce((current, value) => Math.max(current, value), -Infinity);
+        if (min === max) throw new Error("尺度變數沒有範圍，無法分組。");
+        if (method === "equal-width") {
+          cuts = Array.from({ length: binCount - 1 }, (_, index) => min + (max - min) * (index + 1) / binCount);
+        } else {
+          cuts = [...new Set(Array.from({ length: binCount - 1 }, (_, index) => quantile(values, (index + 1) / binCount))
+            .filter((cut) => cut > min && cut < max))];
+          if (!cuts.length) throw new Error("資料值重複過多，所選組數無法產生有效分位數切點。");
+        }
+      }
+
+      const groupName = $("scale-group-name").value.trim() || `${source} 分組`;
+      if (groupName.length > 80) throw new Error("分組欄位名稱不可超過 80 個字元。");
+      if (groupName === source) throw new Error("新分組欄位名稱不可與來源尺度變數相同。");
+      if (state.headers.includes(groupName) && !state.generatedScaleGroups.has(groupName)) {
+        throw new Error("此欄位名稱已存在，請輸入新的分組欄位名稱。");
+      }
+
+      const cutLabel = (cut) => Number(cut).toLocaleString("zh-TW", { maximumSignificantDigits: 10 });
+      const labels = [
+        `≤ ${cutLabel(cuts[0])}`,
+        ...cuts.slice(1).map((cut, index) => `(${cutLabel(cuts[index])}, ${cutLabel(cut)}]`),
+        `> ${cutLabel(cuts.at(-1))}`
+      ];
+      const categorize = (row) => {
+        const value = num(row[source]);
+        if (value === null) return null;
+        const index = cuts.findIndex((cut) => value <= cut);
+        return labels[index < 0 ? labels.length - 1 : index];
+      };
+      const applyGrouping = (rows) => rows.map((row) => ({ ...row, [groupName]: categorize(row) }));
+      if (!state.headers.includes(groupName)) state.headers.push(groupName);
+      state.rows = applyGrouping(state.rows);
+      state.originalRows = applyGrouping(state.originalRows);
+      state.generatedScaleGroups.add(groupName);
+
+      refreshAllControls();
+      renderData();
+      refreshRenderedAnalyses();
+      const counts = labels.map((label) => [label, state.rows.filter((row) => row[groupName] === label).length]);
+      const binSummary = requestedBins === null ? "" : `（設定 ${requestedBins} 組，實際 ${labels.length} 組）`;
+      $("scale-group-output").innerHTML = `<p class="muted">已建立「${esc(groupName)}」，分組規則為 ${method === "custom" ? "自訂切點" : method === "equal-width" ? "等距區間" : "分位數"}${binSummary}；使用切點：${esc(cuts.map(cutLabel).join(", "))}。</p>${tableHtml(["分組區間", "資料列數"], counts)}`;
+      setScaleGroupStatus(`已建立尺度分組「${groupName}」，可在資料明細、分組分析與繪圖中使用。`);
+    } catch (error) {
+      setScaleGroupStatus(error.message, true);
+    }
   }
   function refreshEventValues(sourceId, targetId) {
     const col = $(sourceId).value;
@@ -1168,6 +1250,8 @@ S024,68,Intervention,5.4,23,Censored`;
       catch (error) { setStatus(error.message, true); }
       finally { event.target.value = ""; }
     });
+    $("scale-group-method").addEventListener("change", updateScaleGroupMethod);
+    $("create-scale-groups").addEventListener("click", createScaleGroups);
     $("missing-columns").addEventListener("change", renderData);
     $("data-prev-page").addEventListener("click", () => { dataPage--; renderData(); });
     $("data-next-page").addEventListener("click", () => { dataPage++; renderData(); });
@@ -1231,6 +1315,7 @@ S024,68,Intervention,5.4,23,Censored`;
   }
 
   renderTestBlocks();
+  updateScaleGroupMethod();
   bindEvents();
   try {
     if (!j || !window.Plotly || !window.XLSX) throw new Error("必要分析元件無法載入，請確認網路連線並重新整理。");
