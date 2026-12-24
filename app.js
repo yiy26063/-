@@ -31,6 +31,23 @@ S024,68,Intervention,5.4,23,Censored`;
   const rowsPerPage = 10;
   let dataPage = 1;
   let missingPage = 1;
+  const testMethods = [
+    { id: "one-sample-t", title: "單一樣本 t 檢定", category: "有母數・單一樣本", description: "比較樣本平均數與指定的假設平均數。", fields: [{ key: "x", label: "數值欄位", type: "numeric" }, { key: "mu", label: "假設平均數 μ₀", type: "number", value: "0" }] },
+    { id: "student-t", title: "Student 獨立樣本 t 檢定", category: "有母數・兩獨立組", description: "兩組獨立樣本，假設變異數相等。", fields: [{ key: "x", label: "數值欄位", type: "numeric" }, { key: "group", label: "分組欄位", type: "categorical" }] },
+    { id: "welch-t", title: "Welch t 檢定", category: "有母數・兩獨立組", description: "兩組獨立樣本，不假設變異數相等。", fields: [{ key: "x", label: "數值欄位", type: "numeric" }, { key: "group", label: "分組欄位", type: "categorical" }] },
+    { id: "paired-t", title: "配對樣本 t 檢定", category: "有母數・配對樣本", description: "比較同一個案兩次測量的平均差；兩欄須依列一一配對。", fields: [{ key: "x", label: "測量欄位 1", type: "numeric" }, { key: "y", label: "測量欄位 2", type: "numeric" }] },
+    { id: "one-way-anova", title: "單因子變異數分析（One-way ANOVA）", category: "有母數・多組獨立樣本", description: "比較兩組以上獨立樣本平均數；整體 F 檢定不指出哪些組別不同。", fields: [{ key: "x", label: "數值欄位", type: "numeric" }, { key: "group", label: "分組欄位", type: "categorical" }] },
+    { id: "mann-whitney", title: "Mann–Whitney U 檢定", category: "無母數・兩獨立組", description: "兩組獨立樣本秩檢定；p 值採含 ties 校正的常態近似。", fields: [{ key: "x", label: "數值欄位", type: "numeric" }, { key: "group", label: "分組欄位", type: "categorical" }] },
+    { id: "wilcoxon-signed-rank", title: "Wilcoxon 符號等級檢定", category: "無母數・配對樣本", description: "對配對差值執行符號等級檢定；零差值排除，p 值採含 ties 與連續性校正的常態近似。", fields: [{ key: "x", label: "測量欄位 1", type: "numeric" }, { key: "y", label: "測量欄位 2", type: "numeric" }] },
+    { id: "kruskal-wallis", title: "Kruskal–Wallis 檢定", category: "無母數・多組獨立樣本", description: "兩組以上獨立樣本秩檢定；以卡方近似計算 p 值。", fields: [{ key: "x", label: "數值欄位", type: "numeric" }, { key: "group", label: "分組欄位", type: "categorical" }] },
+    { id: "repeated-anova", title: "重複量數 ANOVA", category: "有母數・重複量測", description: "寬格式資料；每列為同一個案，選取的數值欄為重複條件，僅納入完整個案。", fields: [{ key: "columns", label: "重複測量欄位（至少 2 欄）", type: "multiple-numeric", preferred: ["Age", "Biomarker", "Follow-up"] }] },
+    { id: "friedman", title: "Friedman 檢定", category: "無母數・重複量測", description: "寬格式配對資料的多條件秩檢定；以含 ties 校正的卡方近似計算 p 值。", fields: [{ key: "columns", label: "重複測量欄位（至少 3 欄）", type: "multiple-numeric", preferred: ["Age", "Biomarker", "Follow-up"] }] },
+    { id: "pearson", title: "Pearson 積差相關", category: "相關分析・有母數", description: "線性相關；以 t 分布檢定相關係數。", fields: [{ key: "x", label: "數值欄位 X", type: "numeric" }, { key: "y", label: "數值欄位 Y", type: "numeric" }] },
+    { id: "spearman", title: "Spearman 等級相關", category: "相關分析・無母數", description: "以平均秩計算等級相關；顯著性採 t 近似。", fields: [{ key: "x", label: "數值欄位 X", type: "numeric" }, { key: "y", label: "數值欄位 Y", type: "numeric" }] },
+    { id: "kendall", title: "Kendall τ-b 等級相關", category: "相關分析・無母數", description: "適用含 ties 的等級資料；使用 τ-b 與 ties 校正的常態近似檢定。", fields: [{ key: "x", label: "數值欄位 X", type: "numeric" }, { key: "y", label: "數值欄位 Y", type: "numeric" }] },
+    { id: "brown-forsythe", title: "Brown–Forsythe 變異數同質性檢定", category: "有母數假設檢查", description: "以各組中位數為中心的 Levene 型檢定；適用於檢查組間變異數同質性。", fields: [{ key: "x", label: "數值欄位", type: "numeric" }, { key: "group", label: "分組欄位", type: "categorical" }] },
+    { id: "jarque-bera", title: "Jarque–Bera 常態性檢定", category: "常態性檢查・漸近法", description: "依偏態與超額峰度檢查常態性；卡方近似需較大樣本，至少 20 筆完整觀測值。", fields: [{ key: "x", label: "數值欄位", type: "numeric" }] }
+  ];
   const renderedCharts = new Set();
   const renderedAnalyses = new Set();
   const plotTargets = ["research", "survival", "cox", "roc"];
@@ -86,6 +103,11 @@ S024,68,Intervention,5.4,23,Censored`;
     if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
     return Number(value).toLocaleString("zh-TW", { maximumSignificantDigits: digits });
   }
+  function fmtP(value) {
+    if (!Number.isFinite(Number(value))) return "—";
+    if (Number(value) === 0) return "<1e-15";
+    return Number(value) < 1e-5 ? Number(value).toExponential(3) : fmt(value);
+  }
   function mean(values) { return values.length ? values.reduce((a, b) => a + b, 0) / values.length : NaN; }
   function variance(values) {
     if (values.length < 2) return NaN;
@@ -140,6 +162,31 @@ S024,68,Intervention,5.4,23,Censored`;
   }
   function chosenMultiple(id) { return [...$(id).selectedOptions].map((option) => option.value); }
   function chosenValues(id) { return [...$(id).selectedOptions].map((option) => option.value); }
+  function renderTestBlocks() {
+    $("test-method-cards").innerHTML = testMethods.map((method) => {
+      const fields = method.fields.map((field) => {
+        const id = `test-${method.id}-${field.key}`;
+        if (field.type === "number") {
+          return `<label>${esc(field.label)}<input id="${id}" type="number" step="any" value="${esc(field.value)}"></label>`;
+        }
+        const multiple = field.type === "multiple-numeric" ? " multiple" : "";
+        return `<label>${esc(field.label)}<select id="${id}"${multiple}></select></label>`;
+      }).join("");
+      return `<details class="test-card"><summary><span>${esc(method.title)}</span><span class="test-category">${esc(method.category)}</span></summary><p class="muted">${esc(method.description)}</p><div class="grid">${fields}</div><button class="action" type="button" data-test-run="${method.id}" style="margin-top:10px">執行檢定</button><div id="test-output-${method.id}" class="output"></div></details>`;
+    }).join("");
+  }
+  function refreshTestControls() {
+    const nums = numericColumns();
+    const cats = categoricalColumns();
+    testMethods.forEach((method) => method.fields.forEach((field) => {
+      if (field.type === "number") return;
+      const multiple = field.type === "multiple-numeric";
+      populateSelect(`test-${method.id}-${field.key}`, multiple ? nums : field.type === "categorical" ? cats : nums, {
+        multiple,
+        preferred: field.preferred || (field.type === "categorical" ? ["Treatment Group", "Group", "Sex"] : field.key === "y" ? ["Biomarker", "Follow-up"] : ["Age", "Biomarker"])
+      });
+    }));
+  }
   function renderPagination(prefix, total, currentPage) {
     const pageCount = Math.max(1, Math.ceil(total / rowsPerPage));
     const page = Math.min(currentPage, pageCount);
@@ -286,9 +333,7 @@ S024,68,Intervention,5.4,23,Censored`;
     const events = cats.filter((column) => /status|event|vital/i.test(column)).concat(cats.filter((column) => !/status|event|vital/i.test(column)));
     populateSelect("desc-numeric", nums, { multiple: true, preferred: ["Age", "Biomarker", "Follow-up"] });
     populateSelect("desc-group", cats, { blank: true, preferred: ["Treatment Group", "Group", "Sex"] });
-    populateSelect("test-x", nums, { preferred: ["Age", "Biomarker"] });
-    populateSelect("test-y", nums, { preferred: ["Biomarker", "Follow-up"] });
-    populateSelect("test-group", cats, { preferred: ["Treatment Group", "Group", "Sex"] });
+    refreshTestControls();
     populateSelect("chi-row", cats, { preferred: ["Treatment Group", "Group", "Sex"] });
     populateSelect("chi-col", cats, { preferred: ["Event Status", "status"] });
     populateSelect("surv-time", nums, { preferred: ["Follow-up", "Survival", "Time"] });
@@ -331,67 +376,216 @@ S024,68,Intervention,5.4,23,Censored`;
     $("desc-output").innerHTML = tableHtml(["數值欄位", grouping || "分組", "n", "平均", "標準差", "中位數", "Q1", "Q3", "最小值", "最大值", "偏態", "Fisher 超額峰度"], rows);
     renderedAnalyses.add("descriptive");
   }
-  function renderTest() {
-    const method = $("test-method").value;
-    const xCol = $("test-x").value, yCol = $("test-y").value, groupCol = $("test-group").value;
+  function renderTest(testId) {
+    const method = testMethods.find((item) => item.id === testId);
+    if (!method) return;
+    const value = (key) => $(`test-${testId}-${key}`).value;
+    const outputId = `test-output-${testId}`;
+    const groupSamples = (minN = 1) => {
+      const groups = [...groupRows(value("group")).entries()]
+        .map(([name, subset]) => [name, numbers(value("x"), subset)])
+        .filter(([, observations]) => observations.length >= minN);
+      if (groups.length < 2) throw new Error("至少需要兩組符合樣本數要求的有效資料。");
+      return groups;
+    };
+    const anova = (groups) => {
+      const all = groups.flatMap(([, observations]) => observations);
+      const df1 = groups.length - 1, df2 = all.length - groups.length;
+      if (df1 < 1 || df2 < 1) throw new Error("此分析需要至少兩組且有組內自由度。");
+      const grand = mean(all);
+      const ssBetween = groups.reduce((sum, [, observations]) => sum + observations.length * (mean(observations) - grand) ** 2, 0);
+      const ssWithin = groups.reduce((sum, [, observations]) => sum + observations.reduce((subtotal, x) => subtotal + (x - mean(observations)) ** 2, 0), 0);
+      if (!ssWithin) throw new Error("組內沒有變異，無法計算 F 統計量。");
+      const f = (ssBetween / df1) / (ssWithin / df2);
+      return { f, df1, df2, p: pF(f, df1, df2), ssBetween, ssWithin, all };
+    };
+    const completeRepeated = (columns) => state.rows
+      .map((row) => columns.map((column) => num(row[column])))
+      .filter((observations) => observations.every((observation) => observation !== null));
     try {
       let cards = [], details = "";
-      if (method === "Pearson 相關" || method === "Spearman 等級相關") {
-        const pairs = completePairs(xCol, yCol);
-        let result;
-        if (method === "Pearson 相關") result = correlation(pairs.map((p) => p[0]), pairs.map((p) => p[1]));
-        else result = correlation(rank(pairs.map((p) => p[0])), rank(pairs.map((p) => p[1])));
-        cards = [[method.includes("Spearman") ? "Spearman ρ" : "Pearson r", fmt(result.r)], ["t 統計量", fmt(result.t)], ["df", result.df], ["雙尾 p 值", fmt(result.p)]];
-        details = `成對有效樣本數：${pairs.length}。`;
-      } else {
-        if (!groupCol) throw new Error("此檢定需要分組欄位。");
-        const groups = [...groupRows(groupCol).entries()].map(([name, subset]) => [name, numbers(xCol, subset)]);
-        const valid = groups.filter(([, values]) => values.length);
-        if (valid.length < 2) throw new Error("至少需要兩組有效資料。");
-        if (method === "Welch t-test" || method === "Mann–Whitney U") {
-          if (valid.length !== 2) throw new Error("此二組檢定要求分組欄位恰有兩組有效資料。");
+      if (testId === "one-sample-t") {
+        const observations = numbers(value("x"));
+        if (observations.length < 2) throw new Error("單一樣本 t 檢定至少需要 2 筆有效資料。");
+        const sd = Math.sqrt(variance(observations));
+        if (!sd) throw new Error("樣本沒有變異，無法計算 t 統計量。");
+        const muText = value("mu");
+        const mu = Number(muText);
+        if (!muText.trim() || !Number.isFinite(mu)) throw new Error("請輸入有效的假設平均數 μ₀。");
+        const t = (mean(observations) - mu) / (sd / Math.sqrt(observations.length));
+        const df = observations.length - 1;
+        cards = [["t 統計量", fmt(t)], ["自由度", df], ["雙尾 p 值", fmtP(pStudent(t, df))], ["樣本平均", fmt(mean(observations))]];
+        details = `n=${observations.length}；假設平均數 μ₀=${fmt(mu)}。`;
+      } else if (testId === "jarque-bera") {
+        const observations = numbers(value("x"));
+        if (observations.length < 20) throw new Error("Jarque–Bera 卡方近似至少需要 20 筆完整觀測值。");
+        const center = mean(observations);
+        const moments = [2, 3, 4].map((power) => mean(observations.map((observation) => (observation - center) ** power)));
+        if (!(moments[0] > 0)) throw new Error("樣本沒有變異，無法檢定常態性。");
+        const skewness = moments[1] / moments[0] ** 1.5;
+        const excessKurtosis = moments[2] / moments[0] ** 2 - 3;
+        const jb = observations.length / 6 * (skewness ** 2 + excessKurtosis ** 2 / 4);
+        cards = [["JB 統計量", fmt(jb)], ["自由度", 2], ["p 值（卡方近似）", fmtP(pChi(jb, 2))], ["偏態／超額峰度", `${fmt(skewness)} / ${fmt(excessKurtosis)}`]];
+        details = `有效樣本數：${observations.length}；小樣本下漸近 p 值可能不準確。`;
+      } else if (testId === "student-t" || testId === "welch-t" || testId === "mann-whitney" || testId === "one-way-anova" || testId === "kruskal-wallis" || testId === "brown-forsythe") {
+        const valid = groupSamples(testId === "brown-forsythe" ? 2 : 1);
+        if (testId === "student-t" || testId === "welch-t" || testId === "mann-whitney") {
+          if (valid.length !== 2) throw new Error("此方法要求分組欄位恰有兩組有效資料。");
           const [aName, a] = valid[0], [bName, b] = valid[1];
-          if (method === "Welch t-test") {
-            if (a.length < 2 || b.length < 2) throw new Error("Welch t-test 每組至少需要 2 筆有效資料。");
-            const va = variance(a), vb = variance(b), se2 = va / a.length + vb / b.length;
-            if (!se2) throw new Error("兩組資料皆無變異，無法計算 Welch t-test。");
-            const t = (mean(a) - mean(b)) / Math.sqrt(se2);
-            const df = se2 ** 2 / ((va / a.length) ** 2 / (a.length - 1) + (vb / b.length) ** 2 / (b.length - 1));
-            cards = [["Welch t", fmt(t)], ["df", fmt(df)], ["雙尾 p 值", fmt(pStudent(t, df))], ["平均差", fmt(mean(a) - mean(b))]];
+          if (a.length < 2 || b.length < 2) throw new Error("兩組皆至少需要 2 筆有效資料。");
+          if (testId === "student-t" || testId === "welch-t") {
+            const va = variance(a), vb = variance(b);
+            let t, df;
+            if (testId === "student-t") {
+              const pooled = ((a.length - 1) * va + (b.length - 1) * vb) / (a.length + b.length - 2);
+              if (!pooled) throw new Error("兩組資料皆無變異，無法計算 t 檢定。");
+              t = (mean(a) - mean(b)) / Math.sqrt(pooled * (1 / a.length + 1 / b.length));
+              df = a.length + b.length - 2;
+            } else {
+              const se2 = va / a.length + vb / b.length;
+              if (!se2) throw new Error("兩組資料皆無變異，無法計算 Welch t 檢定。");
+              t = (mean(a) - mean(b)) / Math.sqrt(se2);
+              df = se2 ** 2 / ((va / a.length) ** 2 / (a.length - 1) + (vb / b.length) ** 2 / (b.length - 1));
+            }
+            cards = [["t 統計量", fmt(t)], ["自由度", fmt(df)], ["雙尾 p 值", fmtP(pStudent(t, df))], ["平均差", fmt(mean(a) - mean(b))]];
+            details = `${aName}: n=${a.length}, 平均=${fmt(mean(a))}; ${bName}: n=${b.length}, 平均=${fmt(mean(b))}.`;
           } else {
             const combined = [...a, ...b], ranks = rank(combined), n1 = a.length, n2 = b.length;
-            const u1 = ranks.slice(0, n1).reduce((s, v) => s + v, 0) - n1 * (n1 + 1) / 2;
-            const ties = [...new Set(combined)].map((value) => combined.filter((v) => v === value).length).filter((n) => n > 1);
-            const tieTerm = ties.reduce((s, n) => s + n ** 3 - n, 0);
+            const u = ranks.slice(0, n1).reduce((sum, current) => sum + current, 0) - n1 * (n1 + 1) / 2;
+            const ties = [...new Set(combined)].map((item) => combined.filter((current) => current === item).length).filter((count) => count > 1);
+            const tieTerm = ties.reduce((sum, count) => sum + count ** 3 - count, 0);
             const sd = Math.sqrt(n1 * n2 / 12 * ((n1 + n2 + 1) - tieTerm / ((n1 + n2) * (n1 + n2 - 1))));
             if (!sd) throw new Error("資料全部相同，無法計算 Mann–Whitney U 檢定。");
-            const distanceFromNull = u1 - n1 * n2 / 2;
-            const z = Math.sign(distanceFromNull) * Math.max(0, Math.abs(distanceFromNull) - .5) / sd;
-            cards = [["Mann–Whitney U", fmt(u1)], ["z 統計量", fmt(z)], ["雙尾 p 值", fmt(pNormal(z))], ["樣本數", `${n1}, ${n2}`]];
+            const z = Math.sign(u - n1 * n2 / 2) * Math.max(0, Math.abs(u - n1 * n2 / 2) - .5) / sd;
+            cards = [["U 統計量", fmt(u)], ["z 統計量", fmt(z)], ["雙尾 p 值（常態近似）", fmtP(pNormal(z))], ["樣本數", `${n1}, ${n2}`]];
+            details = `${aName} 對 ${bName}；使用含 ties 與連續性校正的常態近似。`;
           }
-          details = `${aName}: n=${a.length}, 平均=${fmt(mean(a))}; ${bName}: n=${b.length}, 平均=${fmt(mean(b))}.`;
-        } else if (method === "One-way ANOVA") {
-          const all = valid.flatMap(([, values]) => values), grand = mean(all);
-          const ssBetween = valid.reduce((s, [, values]) => s + values.length * (mean(values) - grand) ** 2, 0);
-          const ssWithin = valid.reduce((s, [, values]) => s + values.reduce((v, x) => v + (x - mean(values)) ** 2, 0), 0);
-          if (!ssWithin) throw new Error("組內沒有變異，無法計算 One-way ANOVA。");
-          const df1 = valid.length - 1, df2 = all.length - valid.length, f = (ssBetween / df1) / (ssWithin / df2);
-          cards = [["F 統計量", fmt(f)], ["df", `${df1}, ${df2}`], ["p 值", fmt(pF(f, df1, df2))], ["η²", fmt(ssBetween / (ssBetween + ssWithin))]];
+        } else if (testId === "one-way-anova") {
+          const result = anova(valid);
+          cards = [["F 統計量", fmt(result.f)], ["自由度", `${result.df1}, ${result.df2}`], ["p 值", fmtP(result.p)], ["η²", fmt(result.ssBetween / (result.ssBetween + result.ssWithin))]];
+          details = `有效組別數：${valid.length}；總樣本數：${result.all.length}。`;
+        } else if (testId === "brown-forsythe") {
+          const deviations = valid.map(([name, observations]) => [name, observations.map((observation) => Math.abs(observation - median(observations)))]);
+          const result = anova(deviations);
+          cards = [["Brown–Forsythe F", fmt(result.f)], ["自由度", `${result.df1}, ${result.df2}`], ["p 值", fmtP(result.p)], ["組別數", valid.length]];
+          details = "以各組中位數為中心檢查變異數同質性。";
         } else {
-          const all = valid.flatMap(([, values]) => values), ranks = rank(all), rankSums = [];
+          const all = valid.flatMap(([, observations]) => observations);
+          const ranks = rank(all), rankSums = [];
           let offset = 0;
-          valid.forEach(([name, values]) => { rankSums.push([name, values.length, ranks.slice(offset, offset + values.length).reduce((s, v) => s + v, 0)]); offset += values.length; });
-          let h = 12 / (all.length * (all.length + 1)) * rankSums.reduce((s, [, n, sum]) => s + sum ** 2 / n, 0) - 3 * (all.length + 1);
-          const ties = [...new Set(all)].map((value) => all.filter((v) => v === value).length).filter((n) => n > 1);
-          const correction = 1 - ties.reduce((s, n) => s + n ** 3 - n, 0) / (all.length ** 3 - all.length);
+          valid.forEach(([name, observations]) => {
+            rankSums.push([name, observations.length, ranks.slice(offset, offset + observations.length).reduce((sum, current) => sum + current, 0)]);
+            offset += observations.length;
+          });
+          let h = 12 / (all.length * (all.length + 1)) * rankSums.reduce((sum, [, n, rankSum]) => sum + rankSum ** 2 / n, 0) - 3 * (all.length + 1);
+          const ties = [...new Set(all)].map((item) => all.filter((current) => current === item).length).filter((count) => count > 1);
+          const correction = 1 - ties.reduce((sum, count) => sum + count ** 3 - count, 0) / (all.length ** 3 - all.length);
           if (!correction) throw new Error("所有觀測值相同，無法計算 Kruskal–Wallis 檢定。");
-          h /= correction;
-          cards = [["Kruskal–Wallis H", fmt(h)], ["df", valid.length - 1], ["p 值", fmt(pChi(h, valid.length - 1))], ["ε²", fmt(Math.max(0, (h - valid.length + 1) / (all.length - valid.length)))]];
+          h = Math.max(0, h / correction);
+          cards = [["H 統計量", fmt(h)], ["自由度", valid.length - 1], ["p 值（卡方近似）", fmtP(pChi(h, valid.length - 1))], ["ε²", fmt(Math.max(0, (h - valid.length + 1) / (all.length - valid.length)))]];
+          details = `有效組別數：${valid.length}；ties 已校正。`;
+        }
+      } else if (testId === "paired-t" || testId === "wilcoxon-signed-rank") {
+        const pairs = completePairs(value("x"), value("y"));
+        const differences = pairs.map(([x, y]) => x - y);
+        if (testId === "paired-t") {
+          if (differences.length < 2) throw new Error("配對 t 檢定至少需要 2 對完整觀測值。");
+          const sd = Math.sqrt(variance(differences));
+          if (!sd) throw new Error("配對差值沒有變異，無法計算 t 統計量。");
+          const t = mean(differences) / (sd / Math.sqrt(differences.length));
+          const df = differences.length - 1;
+          cards = [["t 統計量", fmt(t)], ["自由度", df], ["雙尾 p 值", fmtP(pStudent(t, df))], ["平均配對差", fmt(mean(differences))]];
+          details = `完整配對數：${differences.length}；差值定義為欄位 1 − 欄位 2。`;
+        } else {
+          const nonzero = differences.filter((difference) => difference !== 0);
+          if (nonzero.length < 2) throw new Error("Wilcoxon 符號等級檢定至少需要 2 個非零配對差值。");
+          const absRanks = rank(nonzero.map(Math.abs));
+          const wPlus = nonzero.reduce((sum, difference, index) => sum + (difference > 0 ? absRanks[index] : 0), 0);
+          const ties = [...new Set(nonzero.map(Math.abs))].map((item) => nonzero.filter((difference) => Math.abs(difference) === item).length).filter((count) => count > 1);
+          const n = nonzero.length;
+          const varianceW = (n * (n + 1) * (2 * n + 1)) / 24 - ties.reduce((sum, count) => sum + count ** 3 - count, 0) / 48;
+          if (!(varianceW > 0)) throw new Error("無法估計 Wilcoxon 檢定變異數。");
+          const z = Math.sign(wPlus - n * (n + 1) / 4) * Math.max(0, Math.abs(wPlus - n * (n + 1) / 4) - .5) / Math.sqrt(varianceW);
+          cards = [["正秩和 W⁺", fmt(wPlus)], ["z 統計量", fmt(z)], ["雙尾 p 值（常態近似）", fmtP(pNormal(z))], ["非零配對數", n]];
+          details = `完整配對數：${pairs.length}；零差值排除。`;
+        }
+      } else if (testId === "repeated-anova" || testId === "friedman") {
+        const columns = chosenMultiple(`test-${testId}-columns`);
+        if (columns.length < (testId === "friedman" ? 3 : 2)) throw new Error(testId === "friedman" ? "Friedman 檢定至少選擇 3 個重複測量欄位。" : "重複量數 ANOVA 至少選擇 2 個測量欄位。");
+        const matrix = completeRepeated(columns);
+        const n = matrix.length, k = columns.length;
+        if (n < 2) throw new Error("至少需要 2 個完整個案。");
+        if (testId === "repeated-anova") {
+          const grand = mean(matrix.flat());
+          const subjectMeans = matrix.map(mean);
+          const conditionMeans = columns.map((_, column) => mean(matrix.map((row) => row[column])));
+          const ssTotal = matrix.reduce((sum, row) => sum + row.reduce((subtotal, item) => subtotal + (item - grand) ** 2, 0), 0);
+          const ssSubjects = k * subjectMeans.reduce((sum, item) => sum + (item - grand) ** 2, 0);
+          const ssConditions = n * conditionMeans.reduce((sum, item) => sum + (item - grand) ** 2, 0);
+          const ssError = ssTotal - ssSubjects - ssConditions;
+          const df1 = k - 1, df2 = (n - 1) * (k - 1);
+          if (!(ssError > 0)) throw new Error("誤差變異為零，無法計算重複量數 ANOVA。");
+          const f = (ssConditions / df1) / (ssError / df2);
+          cards = [["F 統計量", fmt(f)], ["自由度", `${df1}, ${df2}`], ["p 值", fmtP(pF(f, df1, df2))], ["部分 η²", fmt(ssConditions / (ssConditions + ssError))]];
+          details = `完整個案數：${n}；測量條件數：${k}。此為單因子重複量數 ANOVA，未套用球形度校正。`;
+        } else {
+          const rankSums = new Array(k).fill(0);
+          let tieTerm = 0;
+          matrix.forEach((row) => {
+            const ranks = rank(row);
+            ranks.forEach((rankValue, index) => { rankSums[index] += rankValue; });
+            [...new Set(row)].forEach((item) => {
+              const count = row.filter((current) => current === item).length;
+              if (count > 1) tieTerm += count ** 3 - count;
+            });
+          });
+          const correction = 1 - tieTerm / (n * (k ** 3 - k));
+          if (!(correction > 0)) throw new Error("所有重複測量值相同，無法計算 Friedman 檢定。");
+          const q = Math.max(0, (12 / (n * k * (k + 1)) * rankSums.reduce((sum, rankSum) => sum + rankSum ** 2, 0) - 3 * n * (k + 1)) / correction);
+          cards = [["χ² 統計量", fmt(q)], ["自由度", k - 1], ["p 值（卡方近似）", fmtP(pChi(q, k - 1))], ["Kendall’s W", fmt(q / (n * (k - 1)))]];
+          details = `完整個案數：${n}；測量條件數：${k}；ties 已校正。`;
+        }
+      } else {
+        const pairs = completePairs(value("x"), value("y"));
+        const x = pairs.map(([a]) => a), y = pairs.map(([, b]) => b);
+        if (testId === "pearson" || testId === "spearman") {
+          const result = testId === "pearson" ? correlation(x, y) : correlation(rank(x), rank(y));
+          cards = [[testId === "pearson" ? "Pearson r" : "Spearman ρ", fmt(result.r)], ["t 統計量", fmt(result.t)], ["自由度", result.df], ["雙尾 p 值", fmtP(result.p)]];
+          details = `成對有效樣本數：${pairs.length}。`;
+        } else {
+          const n = pairs.length;
+          if (n < 3) throw new Error("Kendall τ-b 至少需要 3 對完整觀測值。");
+          let concordant = 0, discordant = 0, tiesX = 0, tiesY = 0;
+          for (let i = 0; i < n; i++) for (let jIndex = i + 1; jIndex < n; jIndex++) {
+            const dx = x[i] - x[jIndex], dy = y[i] - y[jIndex];
+            if (dx === 0) tiesX++;
+            if (dy === 0) tiesY++;
+            if (dx * dy > 0) concordant++;
+            else if (dx * dy < 0) discordant++;
+          }
+          const denominator = Math.sqrt((n * (n - 1) / 2 - tiesX) * (n * (n - 1) / 2 - tiesY));
+          if (!denominator) throw new Error("資料沒有足夠的非 tied 配對，無法計算 Kendall τ-b。");
+          const s = concordant - discordant, tau = s / denominator;
+          const tieGroups = (values) => [...new Set(values)].map((item) => values.filter((current) => current === item).length).filter((count) => count > 1);
+          const tx = tieGroups(x), ty = tieGroups(y);
+          const t1 = tx.reduce((sum, count) => sum + count * (count - 1) * (2 * count + 5), 0);
+          const t2 = ty.reduce((sum, count) => sum + count * (count - 1) * (2 * count + 5), 0);
+          const t3x = tx.reduce((sum, count) => sum + count * (count - 1), 0);
+          const t3y = ty.reduce((sum, count) => sum + count * (count - 1), 0);
+          const t4x = tx.reduce((sum, count) => sum + count * (count - 1) * (count - 2), 0);
+          const t4y = ty.reduce((sum, count) => sum + count * (count - 1) * (count - 2), 0);
+          const varianceS = (n * (n - 1) * (2 * n + 5) - t1 - t2) / 18
+            + t3x * t3y / (2 * n * (n - 1))
+            + t4x * t4y / (9 * n * (n - 1) * (n - 2));
+          if (!(varianceS > 0)) throw new Error("無法估計 Kendall 檢定變異數。");
+          const z = s / Math.sqrt(varianceS);
+          cards = [["Kendall τ-b", fmt(tau)], ["z 統計量", fmt(z)], ["雙尾 p 值（常態近似）", fmtP(pNormal(z))], ["成對樣本數", n]];
+          details = `成對有效樣本數：${n}；使用 ties 校正。`;
         }
       }
-      $("test-output").innerHTML = metricCards(cards) + `<p class="muted">${esc(details)} p 值為原始雙尾檢定結果，未做多重比較校正。</p>`;
-      renderedAnalyses.add("test");
-    } catch (error) { outputError("test-output", error.message); }
+      $(outputId).innerHTML = metricCards(cards) + `<p class="muted">${esc(details)}</p>`;
+      renderedAnalyses.add(`test:${testId}`);
+    } catch (error) { outputError(outputId, error.message); }
   }
 
   function logChoose(n, k) {
@@ -958,7 +1152,7 @@ S024,68,Intervention,5.4,23,Censored`;
   }
   function refreshRenderedAnalyses() {
     if (renderedAnalyses.has("descriptive")) renderDescriptive();
-    if (renderedAnalyses.has("test")) renderTest();
+    testMethods.forEach(({ id }) => { if (renderedAnalyses.has(`test:${id}`)) renderTest(id); });
     if (renderedAnalyses.has("chi")) renderChi();
     if (renderedAnalyses.has("survival")) renderSurvival();
     if (renderedAnalyses.has("cox")) renderCox();
@@ -1002,7 +1196,9 @@ S024,68,Intervention,5.4,23,Censored`;
       const options = $("plot-type").value === "scatter" ? numericColumns() : categoricalColumns();
       populateSelect("plot-x", options, { preferred: $("plot-type").value === "scatter" ? ["Age", "Biomarker"] : ["Treatment Group"] });
     });
-    $("run-test").addEventListener("click", renderTest);
+    document.querySelectorAll("[data-test-run]").forEach((button) => {
+      button.addEventListener("click", () => renderTest(button.dataset.testRun));
+    });
     $("run-chi").addEventListener("click", renderChi);
     ["surv-event", "cox-event", "roc-target"].forEach((id) => $(id).addEventListener("change", () => {
       const target = id === "surv-event" ? "surv-event-value" : id === "cox-event" ? "cox-event-value" : "roc-positive";
@@ -1034,6 +1230,7 @@ S024,68,Intervention,5.4,23,Censored`;
       .forEach((id) => $(id).addEventListener("change", refreshSelectedChart));
   }
 
+  renderTestBlocks();
   bindEvents();
   try {
     if (!j || !window.Plotly || !window.XLSX) throw new Error("必要分析元件無法載入，請確認網路連線並重新整理。");

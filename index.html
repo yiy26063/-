@@ -58,6 +58,11 @@
     tr:last-child td { border-bottom:0; }
     .pagination { display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:10px 0; }
     .pagination span { color:#78877e;font-size:12px; }
+    .test-methods { display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px; }
+    .test-card { align-self:start;margin:0;border:1px solid #e7ece8;border-radius:12px;background:#fcfdfc;padding:13px; }
+    .test-card[open] { grid-column:1/-1; }
+    .test-card summary { display:flex;justify-content:space-between;align-items:center;gap:12px; }
+    .test-category { color:#78877e;font-size:11px;font-weight:500;white-space:nowrap; }
     .output { margin-top:14px; }
     .plot { min-height:360px;width:100%; }
     details { margin:14px 0;border:1px solid #e7ece8;border-radius:10px;padding:11px 13px; }
@@ -137,20 +142,9 @@
 
     <section class="panel" id="panel-tests" role="tabpanel">
       <h2>參數／無母數檢定與相關分析</h2>
-      <div class="grid">
-        <label>檢定方法
-          <select id="test-method">
-            <option>Welch t-test</option><option>Mann–Whitney U</option>
-            <option>One-way ANOVA</option><option>Kruskal–Wallis</option>
-            <option>Pearson 相關</option><option>Spearman 等級相關</option>
-          </select>
-        </label>
-        <label>數值欄位 X<select id="test-x"></select></label>
-        <label>數值欄位 Y<select id="test-y"></select></label>
-        <label>分組欄位<select id="test-group"></select></label>
-      </div>
-      <button id="run-test" class="action" style="margin-top:10px">執行檢定</button>
-      <div id="test-output" class="output"></div>
+      <p class="notice">每種方法各有獨立設定與結果。請依研究設計選擇配對或獨立樣本方法；含缺失值的分析採各檢定所需欄位之完整個案。</p>
+      <p class="muted">涵蓋 15 種常用方法。常態性檢查提供 Jarque–Bera（非 Shapiro–Wilk）；ANOVA 與 Kruskal–Wallis 提供整體檢定，不含事後比較或多重校正。卡方／Fisher 與存活分析檢定位於各自分頁。</p>
+      <div id="test-method-cards" class="test-methods"></div>
     </section>
 
     <section class="panel" id="panel-categorical" role="tabpanel">
