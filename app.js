@@ -323,6 +323,7 @@
     populateSelect("cox-time", nums, { preferred: ["Follow-up", "Survival", "Time"] });
     populateSelect("cox-event", events, { preferred: ["Event Status", "OS status", "event"] });
     populateSelect("cox-covariates", [...nums, ...cats.filter((column) => !/status|event|vital/i.test(column))], { multiple: true, preferred: ["Age", "Treatment Group"] });
+    refreshCoxReferenceControl();
     populateSelect("plot-x", $("plot-type").value === "scatter" ? nums : cats, {
       preferred: $("plot-type").value === "scatter" ? ["Age", "Biomarker"] : ["Treatment Group"]
     });
@@ -432,6 +433,40 @@
     const col = $(sourceId).value;
     const vals = col ? levels(col) : [];
     populateSelect(targetId, vals, { preferred: ["Event", "Deceased", "Death", "1"] });
+  }
+  function refreshCoxReferenceControl() {
+    const columnSelect = $("cox-reference-column");
+    const levelSelect = $("cox-reference-level");
+    const oldColumn = columnSelect.value;
+    const oldLevel = levelSelect.value;
+    const chosen = chosenMultiple("cox-covariates");
+    const categorical = chosen.filter((column) => {
+      const complete = state.rows.filter((row) => row[column] !== null && row[column] !== "");
+      const numeric = numbers(column, complete);
+      return numeric.length !== complete.length || new Set(numeric).size <= 5;
+    });
+    columnSelect.replaceChildren(new Option("不指定（使用欄位預設參考組）", ""));
+    categorical.forEach((column) => columnSelect.add(new Option(column, column)));
+    columnSelect.value = categorical.includes(oldColumn) ? oldColumn : "";
+    refreshCoxReferenceLevels();
+    if ([...levelSelect.options].some((option) => option.value === oldLevel)) levelSelect.value = oldLevel;
+  }
+  function refreshCoxReferenceLevels() {
+    const column = $("cox-reference-column").value;
+    const levelSelect = $("cox-reference-level");
+    levelSelect.replaceChildren();
+    if (!column) {
+      levelSelect.add(new Option("請先選擇參考組欄位", ""));
+      levelSelect.disabled = true;
+      return;
+    }
+    levelSelect.disabled = false;
+    let vals = levels(column);
+    if (state.generatedScaleGroups.has(column)) {
+      const low = vals.find((value) => /^≤ /.test(String(value)));
+      if (low) vals = [low, ...vals.filter((value) => value !== low)];
+    }
+    vals.forEach((value) => levelSelect.add(new Option(String(value), String(value))));
   }
 
   function renderDescriptive() {
@@ -858,7 +893,7 @@
     }
     return result;
   }
-  function coxDesign(rows, columns) {
+  function coxDesign(rows, columns, manualReferences = {}) {
     const complete = rows.filter((item) => columns.every((column) => item.row[column] !== null && item.row[column] !== ""));
     const matrix = [], names = [];
     columns.forEach((column) => {
@@ -872,7 +907,9 @@
         }
       } else {
         let vals = levels(column, complete.map((item) => item.row));
-        if (state.generatedScaleGroups.has(column)) {
+        if (manualReferences[column]) {
+          vals = [manualReferences[column], ...vals.filter((value) => String(value) !== String(manualReferences[column]))];
+        } else if (state.generatedScaleGroups.has(column)) {
           const lowLevel = vals.find((value) => /^≤ /.test(String(value)));
           const remaining = vals
             .filter((value) => value !== lowLevel)
@@ -980,8 +1017,12 @@
     try {
       const chosen = chosenMultiple("cox-covariates");
       if (!chosen.length) throw new Error("請至少選擇一個 Cox 解釋變數。");
+      const manualReferences = {};
+      const referenceColumn = $("cox-reference-column").value;
+      const referenceLevel = $("cox-reference-level").value;
+      if (referenceColumn && referenceLevel) manualReferences[referenceColumn] = referenceLevel;
       const survival = survivalRows(timeCol, eventCol, eventValue);
-      const design = coxDesign(survival, chosen);
+      const design = coxDesign(survival, chosen, manualReferences);
       const items = design.complete;
       if (items.length < design.names.length + 3 || items.filter((item) => item.event).length < 2) throw new Error("完整案例或事件數不足，無法估計 Cox 模型。");
       const penalizer = Math.max(0, Number($("cox-penalizer").value) || 0);
@@ -1014,7 +1055,7 @@
       $("cox-output").innerHTML = metricCards([["完整案例 N", items.length], ["事件數", items.filter((item) => item.event).length], ["Concordance index", fmt(comparable ? concordant / comparable : NaN)], [penalizer ? "懲罰後 log-likelihood" : "部分 log-likelihood", fmt(fit.logLik)]]) +
         metricCards([["整體 LR χ²", fmt(globalLr)], ["整體 LR df", design.names.length], ["整體 LR p 值", fmt(globalP)], ["模型參數數", design.names.length]]) +
         tableHtml(["變數", "β", "SE", "z", "p 值", "Hazard Ratio", "HR 95% CI 下限", "HR 95% CI 上限"], rows) +
-        `<p class="muted">類別變數採 reference coding；數值變數以每 1 SD 表示。模型使用 Breslow ties 與指定 L2 penalizer。${esc(lrNote)}</p>`;
+        `<p class="muted">${referenceColumn && referenceLevel ? `手動參考組：${esc(referenceColumn)}＝${esc(referenceLevel)}。` : ""}類別變數採 reference coding；數值變數以每 1 SD 表示。模型使用 Breslow ties 與指定 L2 penalizer。${esc(lrNote)}</p>`;
       const phRows = phDiagnostics(items, design.matrix, design.names, fit.beta);
       if (phRows.length) $("cox-output").insertAdjacentHTML("beforeend", `<h3>比例風險假設近似診斷（Schoenfeld 殘差與 rank 時間）</h3>${tableHtml(["變數", "χ² 統計量", "p 值"], phRows)}<p class="muted">此瀏覽器端診斷為殘差與時間秩的近似相關檢定，應搭配研究設計審慎解讀。</p>`);
       const hr = fit.beta.map((value) => Math.exp(value));
@@ -1296,6 +1337,8 @@
     $("run-survival").addEventListener("click", renderSurvival);
     $("surv-method").addEventListener("change", () => { $("surv-ci").disabled = $("surv-method").value !== "km"; });
     $("run-cox").addEventListener("click", renderCox);
+    $("cox-covariates").addEventListener("change", refreshCoxReferenceControl);
+    $("cox-reference-column").addEventListener("change", refreshCoxReferenceLevels);
     $("draw-plot").addEventListener("click", renderPlot);
     $("run-roc").addEventListener("click", renderRoc);
     document.querySelectorAll("[data-download]").forEach((button) => button.addEventListener("click", () => downloadPlot(button.dataset.download, button.dataset.format)));

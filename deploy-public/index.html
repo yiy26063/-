@@ -207,6 +207,8 @@
           <label>Cox 事件狀態<select id="cox-event"></select></label>
           <label>事件值<select id="cox-event-value"></select></label>
           <label>解釋變數（可複選）<select id="cox-covariates" multiple></select></label>
+          <label>參考組欄位<select id="cox-reference-column"><option value="">不指定（使用欄位預設參考組）</option></select></label>
+          <label>參考組類別<select id="cox-reference-level"></select></label>
           <label>L2 penalizer<input id="cox-penalizer" type="number" min="0" max="10" step=".01" value="0"></label>
         </div>
         <button id="run-cox" class="action" style="margin-top:10px">估計 Cox 模型</button>
@@ -264,6 +266,6 @@
 
     <footer>BioStat Studio｜本機瀏覽器端分析。統計方法與研究假設請依研究設計審慎解讀。</footer>
   </main>
-  <script src="./app.js?v=20261224-msln-reference"></script>
+  <script src="./app.js?v=20261224-cox-reference-select"></script>
 </body>
 </html>
